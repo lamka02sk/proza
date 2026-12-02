@@ -56,8 +56,8 @@ export interface ParseContext {
    * pending upload, and `src` is empty until it is done.
    */
   picture(raw: string | null | undefined): string
-  /** Image width preset and alignment from the element's size, float and the like. */
-  imageLayout(img: Element): { readonly width?: 's' | 'm' | 'l'; readonly align?: 'start' | 'center' | 'end' }
+  /** Image width preset, alignment and float from the element's size, float and the like. */
+  imageLayout(img: Element): { readonly width?: 's' | 'm' | 'l'; readonly align?: 'start' | 'center' | 'end'; readonly float?: 'start' | 'end' }
   /** Whether the node is a block in the flow (a paragraph, a list, a picture that leaves the text), not inline content. */
   blockish(node: Node): boolean
   /** The next element sibling when it matches `selector`; it then belongs to this block and is not parsed again. */

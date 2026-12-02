@@ -106,6 +106,34 @@ const PAGES = [
   { title: 'Spring opening hours', url: '/blog/spring-hours', kind: 'Article' },
 ]
 
+/** 24 colours, each readable on both pages, for the colour pickers' long layout. */
+const LONG_PALETTE = [
+  { name: 'red', label: 'Red', color: '#B31919', dark: '#EC5151' },
+  { name: 'vermilion', label: 'Vermilion', color: '#B34519', dark: '#EC7D51' },
+  { name: 'orange', label: 'Orange', color: '#A16617', dark: '#ECA951' },
+  { name: 'amber', label: 'Amber', color: '#817212', dark: '#ECD551' },
+  { name: 'chartreuse', label: 'Chartreuse', color: '#6A7811', dark: '#D5EC51' },
+  { name: 'olive', label: 'Olive', color: '#528112', dark: '#A9EC51' },
+  { name: 'lime', label: 'Lime', color: '#328112', dark: '#7DEC51' },
+  { name: 'green', label: 'Green', color: '#138613', dark: '#51EC51' },
+  { name: 'emerald', label: 'Emerald', color: '#138634', dark: '#51EC7D' },
+  { name: 'teal', label: 'Teal', color: '#128152', dark: '#51ECA9' },
+  { name: 'cyan', label: 'Cyan', color: '#128172', dark: '#51ECD5' },
+  { name: 'sky', label: 'Sky', color: '#147D8F', dark: '#51D5EC' },
+  { name: 'blue', label: 'Blue', color: '#1971B3', dark: '#51A9EC' },
+  { name: 'cobalt', label: 'Cobalt', color: '#1945B3', dark: '#5580EC' },
+  { name: 'indigo', label: 'Indigo', color: '#1919B3', dark: '#7A7AF0' },
+  { name: 'violet', label: 'Violet', color: '#4519B3', dark: '#916CEF' },
+  { name: 'purple', label: 'Purple', color: '#7119B3', dark: '#B05EED' },
+  { name: 'plum', label: 'Plum', color: '#9D19B3', dark: '#D551EC' },
+  { name: 'magenta', label: 'Magenta', color: '#B3199D', dark: '#EC51D5' },
+  { name: 'pink', label: 'Pink', color: '#B31971', dark: '#EC51A9' },
+  { name: 'rose', label: 'Rose', color: '#B31945', dark: '#EC517D' },
+  { name: 'brown', label: 'Brown', color: '#7A4A2A', dark: '#D9A57E' },
+  { name: 'slate', label: 'Slate', color: '#475569', dark: '#AAB6C8' },
+  { name: 'graphite', label: 'Graphite', color: '#2E2F36', dark: '#D6D4CF' },
+]
+
 const hookLog: { changes: BlocksChangeEvent[]; uploads: UploadEvent[] } = { changes: [], uploads: [] }
 const theme = params.get('theme')
 const dir = params.get('dir')
@@ -131,16 +159,21 @@ const proza = createEditor({
   // Legacy HTML (decision 0020): styles and classes kept, frames of a map site allowed.
   ...(params.has('legacy') ? { legacy: { frames: ['maps.example.org'] } } : {}),
   // `?onsave=block`: the checker keeps the text from saving while errors remain.
-  ...(params.get('onsave') === 'block' ? { a11y: { onSave: 'block' as const } } : {}),
+  // Problems marked while writing: on for people trying the page; tests (WebDriver) ask with `?a11y-inline`.
+  a11y: { ...(params.get('onsave') === 'block' ? { onSave: 'block' as const } : {}), inline: params.has('a11y-inline') || !navigator.webdriver },
   // `?hooks` records the host hooks; `?library` adds a stand-in attachment manager.
   ...(params.has('hooks') || params.has('library') ? { hooks: {
     ...(params.has('hooks') ? { blocksChange: (e: BlocksChangeEvent) => { hookLog.changes.push(e) }, upload: (e: UploadEvent) => { hookLog.uploads.push(e) } } : {}),
     ...(params.has('library') ? { requestAttachment: library(params.get('library') === 'slow') } : {}),
   } } : {}),
   // `?styles`: host style variants, with the host's stylesheet for them (TinyMCE importcss).
-  ...(params.has('styles') ? { theme: {
+  ...(params.has('styles') || params.has('palette') ? { theme: {
+    // `?palette`: a host palette longer than the menu lists by name.
+    ...(params.has('palette') ? { palette: LONG_PALETTE } : {}),
+    ...(params.has('styles') ? {
     styles: { 'core/paragraph': [{ name: 'lead', label: 'Lead' }, { name: 'note', label: 'Note' }], 'core/group': [{ name: 'callout', label: 'Callout' }] },
     css: '.pz-style-lead { font-size: 1.2em; } .pz-style-note { color: #4B4C56; font-style: italic; } .pz-style-callout { padding: 12px; border-radius: 8px; background: #FFF0E8; }',
+    } : {}),
   } } : {}),
   patterns: [
     {

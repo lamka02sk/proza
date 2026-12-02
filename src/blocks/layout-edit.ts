@@ -6,20 +6,22 @@
  */
 import { checksFor } from './checks'
 import { type Component, type PropType, defineComponent, h, useId } from 'vue'
+import { ToolbarButton, ToolbarSeparator } from 'reka-ui'
 import type { BlockDefinition, BlockEditing } from '../editor/editing'
 import { fieldValue } from '../editor/editing'
 import { insertAfter, newBlock } from '../editor/structure'
 import { type BlockNode, childrenOf } from '../model/tree'
 import { safeUrl } from '../model/url'
 import type { RenderableBlock } from '../render/render'
+import { ContainerBar, barButton } from '../ui/bar'
 import { BlockList, RichTextView, type WrapperProps, useEditor } from '../ui/canvas'
-import { track, useUi } from '../ui/context'
+import { partOf, track, useUi } from '../ui/context'
 import { Seg, TextInput, checkbox, row } from '../ui/controls'
 import { type IconName, icon } from '../ui/icons'
 import { defineBlock } from './define'
 import { BUTTON, RATIOS, SPACES, type Ratio, button, buttons, column, columns, details, group, spacer } from './layout'
 import {
-  buttonEditing, buttonsEditing, columnEditing, columnsEditing, detailsEditing, groupEditing, setRatio, spacerEditing, ungroup,
+  addColumn, buttonEditing, buttonsEditing, columnEditing, columnsEditing, detailsEditing, groupEditing, setRatio, spacerEditing, takeColumnsApart, ungroup,
 } from './layout-behaviour'
 import { layoutParse } from './layout-parse'
 import { columnsTransforms, groupTransforms } from './transforms'
@@ -54,12 +56,46 @@ const ColumnEdit = defineComponent({
       const parent = ui.editor.tree.parents.get(p.id) ?? null
       const siblings = parent === null ? [] : childrenOf(ui.editor.tree, parent)
       const named = w['aria-label'] ? { 'aria-label': ui.t.columnOf(siblings.indexOf(p.id) + 1, siblings.length) } : {}
-      return h('div', { ...frame(w, ['pz-column']), ...named }, h(BlockList, { parent: p.id }))
+      // Only an empty text: a faint dashed frame shows the column is there (canvas only, decision 0021).
+      const kids = childrenOf(ui.editor.tree, p.id)
+      const only = kids.length === 1 ? ui.editor.tree.nodes.get(kids[0]!) : undefined
+      const empty = only?.type === 'core/paragraph' && fieldValue(only, 'content').text === ''
+      return h('div', { ...frame(w, ['pz-column', empty ? 'is-empty' : '']), ...named }, h(BlockList, { parent: p.id }))
     }
   },
 })
 
 const RATIO_ICONS: Readonly<Record<Ratio, IconName>> = { '1-1': 'cols2', '1-1-1': 'cols3', '2-1': 'cols21', '1-2': 'cols12', '1-1-1-1': 'cols4' }
+
+/** The Columns bar: the ratios, Add column (four at most), Take apart. */
+const ColumnsTools = defineComponent({
+  name: 'ProzaColumnsTools',
+  props: { id: { type: String, required: true } },
+  setup(p) {
+    const ui = useUi()
+    const { editor, t } = ui
+    const limit = useId()
+    return () => {
+      const ratio = str(editor.nodeRef(p.id).value ?? { id: p.id, type: '', attrs: {} }, 'ratio')
+      const full = editor.kidsRef(p.id).value.length >= 4
+      return h(ContainerBar, { id: p.id }, () => [
+        ...RATIOS.map((r) => barButton(t.layout.ratios[r], icon(RATIO_ICONS[r]), {
+          'aria-pressed': r === ratio ? 'true' : 'false', class: ['btn btn-icon', r === ratio && 'is-on'], 'data-pz-ratio': r,
+          onClick: () => { editor.apply(setRatio(editor.context(), p.id, r), { keepFocus: true }) },
+        })),
+        h(ToolbarSeparator, { class: 'ctbar-sep' }),
+        // Off at four but still focusable, so the reason is read out and shown on hover.
+        barButton(t.layout.addColumn, icon('plus'), {
+          'aria-disabled': full ? 'true' : undefined, 'aria-describedby': full ? limit : undefined, 'data-pz-add-col': '',
+          title: full ? `${t.layout.addColumn}: ${t.layout.addColumnLimit}` : t.layout.addColumn,
+          onClick: () => { if (!full) editor.apply(addColumn(editor.context(), p.id)) },
+        }),
+        full ? h('span', { id: limit, hidden: true }, t.layout.addColumnLimit) : null,
+        barButton(t.layout.columnsApart, icon('stack'), { 'data-pz-apart': '', onClick: () => { editor.apply(takeColumnsApart(editor.context(), p.id)) } }),
+      ])
+    }
+  },
+})
 
 const ColumnsInspector = defineComponent({
   name: 'ProzaColumnsInspector',
@@ -78,6 +114,11 @@ const ColumnsInspector = defineComponent({
         }),
         h('p', { class: 'hint' }, t.layout.ratioHint),
       ]),
+      // The bar's commands, for whoever does not use the bar.
+      editor.kidsRef(p.id).value.length < 4
+        ? h('button', { type: 'button', class: 'btn', onClick: () => { editor.apply(addColumn(editor.context(), p.id)) } }, [icon('plus'), t.layout.addColumn])
+        : h('p', { class: 'hint' }, t.layout.addColumnLimit),
+      h('button', { type: 'button', class: 'btn', onClick: () => { editor.apply(takeColumnsApart(editor.context(), p.id)) } }, [icon('stack'), t.layout.columnsApart]),
     ])
   },
 })
@@ -89,6 +130,27 @@ const GroupEdit = defineComponent({
   name: 'ProzaGroup', props,
   // Always a div in the canvas: a section or aside here would add landmarks inside the editor.
   setup: (p) => () => h('div', frame(p.wrapper, ['pz-group', str(p.node, 'look') ? `pz-look-${str(p.node, 'look')}` : '']), h(BlockList, { parent: p.id })),
+})
+
+/** The Group bar: the look, Take apart. */
+const GroupTools = defineComponent({
+  name: 'ProzaGroupTools',
+  props: { id: { type: String, required: true } },
+  setup(p) {
+    const ui = useUi()
+    const { editor, t } = ui
+    return () => {
+      const look = str(editor.nodeRef(p.id).value ?? { id: p.id, type: '', attrs: {} }, 'look') || 'plain'
+      return h(ContainerBar, { id: p.id }, () => [
+        ...(['plain', 'panel', 'line'] as const).map((v) => h(ToolbarButton, {
+          class: ['btn', v === look && 'is-on'], 'aria-pressed': v === look ? 'true' : 'false', 'data-pz-look': v,
+          onClick: () => { editor.setAttrs(p.id, { look: v === 'plain' ? '' : v }) },
+        }, () => t.layout.looks[v])),
+        h(ToolbarSeparator, { class: 'ctbar-sep' }),
+        barButton(t.layout.ungroup, icon('split'), { 'data-pz-apart': '', onClick: () => { editor.apply(ungroup(editor.context(), p.id)) } }),
+      ])
+    }
+  },
 })
 
 const GroupInspector = defineComponent({
@@ -191,15 +253,9 @@ const ButtonEdit = defineComponent({
         // The address is asked for on the part itself, as a picture asks for its description.
         href === '' ? h('button', {
           type: 'button', class: 'pz-notice pz-notice-inline', tabindex: reach(),
-          onClick: () => { ui.add.value = null; ui.optionsFor.value = p.id; ui.options.value = topOf(p.id) },
+          onClick: () => { ui.add.value = null; ui.optionsFor.value = p.id; ui.options.value = partOf(editor, p.id) },
         }, t.layout.needsLink) : null,
       ])
-    }
-
-    function topOf(id: string): string {
-      let cur = id
-      for (let up = editor.tree.parents.get(cur) ?? null; up !== null; up = editor.tree.parents.get(up) ?? null) cur = up
-      return cur
     }
   },
 })
@@ -251,14 +307,14 @@ const SpacerInspector = defineComponent({
 
 // ---------------------------------------------------------------------------
 
-const join = (schema: RenderableBlock, def: BlockEditing, edit: Component, inspector?: Component): BlockDefinition =>
-  defineBlock({ ...schema, ...def, edit, ...(inspector ? { inspector } : {}), a11y: checksFor(schema.name), parse: layoutParse[schema.name] ?? [] })
+const join = (schema: RenderableBlock, def: BlockEditing, edit: Component, inspector?: Component, tools?: Component): BlockDefinition =>
+  defineBlock({ ...schema, ...def, edit, ...(inspector ? { inspector } : {}), ...(tools ? { tools } : {}), a11y: checksFor(schema.name), parse: layoutParse[schema.name] ?? [] })
 
 /** The core layout blocks. */
 export const layoutBlockDefinitions: readonly BlockDefinition[] = [
-  join(columns, { ...columnsEditing, transforms: columnsTransforms }, ColumnsEdit, ColumnsInspector),
+  join(columns, { ...columnsEditing, transforms: columnsTransforms }, ColumnsEdit, ColumnsInspector, ColumnsTools),
   join(column, columnEditing, ColumnEdit),
-  join(group, { ...groupEditing, transforms: groupTransforms }, GroupEdit, GroupInspector),
+  join(group, { ...groupEditing, transforms: groupTransforms }, GroupEdit, GroupInspector, GroupTools),
   join(details, detailsEditing, DetailsEdit, DetailsInspector),
   join(buttons, buttonsEditing, ButtonsEdit),
   join(button, buttonEditing, ButtonEdit, ButtonInspector),

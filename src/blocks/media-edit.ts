@@ -21,7 +21,7 @@ import type { RenderableBlock } from '../render/render'
 import { type BlockNode, childrenOf, parentOf } from '../model/tree'
 import { safeUrl } from '../model/url'
 import { BlockList, RichTextView, type WrapperProps, useEditor } from '../ui/canvas'
-import { topLevel, useUi } from '../ui/context'
+import { partOf, useUi } from '../ui/context'
 import { icon } from '../ui/icons'
 import { ACCEPT, type MediaKind, type UploadSource, measureImage } from '../ui/upload'
 import { audioPatch, filePatch, imagePatch, videoPatch } from './media-patch'
@@ -194,7 +194,7 @@ function notice(label: string, tabindex: 0 | -1, onClick: () => void): VNode {
 /** Open the part options of the part holding `id` (a picture in a gallery opens the gallery's). */
 function useOpenOptions(): (id: string) => void {
   const ui = useUi()
-  return (id) => { ui.add.value = null; ui.options.value = topLevel(ui.editor.tree, id) }
+  return (id) => { ui.add.value = null; ui.options.value = partOf(ui.editor, id) }
 }
 
 /** A caption (or transcript) field, shown while you are on the part or when it has text. */

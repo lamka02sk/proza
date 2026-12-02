@@ -3,17 +3,19 @@
  * canvas, the tools beside the part, the menus, the format bar and the
  * status line, in one bordered control.
  */
-import { type PropType, computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
+import { type Component, type PropType, computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, watch } from 'vue'
 import type { Editor } from '../editor/editor'
 import { focusBlock } from '../editor/selection'
 import { childrenOf, parentOf } from '../model/tree'
 import { AddMenu } from './add-menu'
+import { useFindings } from './findings'
 import { ACTIONS_ID, BlockList, EDITOR } from './canvas'
-import { type UiOptions, createUi, topLevel, uiKey, track } from './context'
+import { type UiOptions, createUi, partOf, topLevel, uiKey, track } from './context'
 import { HelpDialog, ImportReportDialog, SourceDialog } from './dialogs'
 import { FormatBar } from './format-bar'
 import { measureParts, playParts } from './motion'
 import { PartOptions } from './options'
+import { PicturePanel } from './picture'
 import { Appender, PartTools } from './parts'
 import { StatusLine } from './status'
 import { CharactersDialog, CountsDialog, FindBar, PageDialog, useInvisibles } from './tools'
@@ -47,7 +49,12 @@ export const EditorRoot = defineComponent({
       doc.addEventListener('pointerup', up)
       offs.push(() => { doc.removeEventListener('pointerup', up) })
     })
-    onBeforeUnmount(() => { for (const off of offs) off(); ui.uploads.destroy(); ui.attachments.destroy() })
+    // The checker's problems: counted in the status line, marked in the text with `a11y.inline`.
+    const checks = useFindings(editor)
+    // The problems marked while writing: a chunk of its own, loaded only with `a11y.inline`.
+    const marks = shallowRef<Component | null>(null)
+    if (ui.checkMarks) void import('./marks').then((m) => { marks.value = m.default })
+    onBeforeUnmount(() => { for (const off of offs) off(); ui.uploads.destroy(); ui.attachments.destroy(); checks.stop() })
     offs.push(useInvisibles(ui))
 
     // Commands that ask the interface for something (Alt+F10, the outline).
@@ -56,7 +63,10 @@ export const EditorRoot = defineComponent({
       if (name === 'toolbar' && work) {
         // The bubble when words are selected, otherwise the tools of the part.
         // A part's own tools (a table's cell tools) come before the part tools.
-        const target = work.parentElement?.querySelector<HTMLElement>('.bubble.is-on [tabindex="0"], .bubble.is-on button')
+        // A picture selected in the text: its panel comes first.
+        const target = (work.getRootNode() as ShadowRoot | Document).querySelector<HTMLElement>('.pop-pic textarea, .pop-pic input:not([type="file"])')
+          // The bubble when words are selected; at a bare caret it is the pointer's (format-bar.ts), and the part's tools come first.
+          ?? work.parentElement?.querySelector<HTMLElement>('.bubble.is-on [tabindex="0"], .bubble.is-on button:not([aria-hidden])')
           ?? work.querySelector<HTMLElement>('.part-tools [tabindex="0"], .part-tools button')
           ?? work.querySelector<HTMLElement>('.gut:not(.is-hover) [tabindex="0"], .gut:not(.is-hover) button')
         target?.focus()
@@ -66,7 +76,7 @@ export const EditorRoot = defineComponent({
     }))
 
     // Moved parts glide to their new place.
-    let before = new Map<string, number>()
+    let before: ReturnType<typeof measureParts> = new Map()
     offs.push(editor.on('willChange', (ops) => {
       if (ops.length === 0 || ops.some((o) => o.type === 'moveBlocks')) before = measureParts(canvas.value ?? null)
     }))
@@ -102,11 +112,12 @@ export const EditorRoot = defineComponent({
       })
     }
 
-    // The part under the pointer: the row's block at the middle of the text column.
+    // The part under the pointer, at any depth. Beside the parts (the gutter, the end margin), the
+    // top-level part of that row, found at the middle of the text column.
     let frame = 0
     const onPointerMove = (e: PointerEvent): void => {
       if (frame || ui.dragging.value || e.pointerType === 'touch') return
-      const y = e.clientY
+      const x = e.clientX, y = e.clientY
       frame = requestAnimationFrame(() => {
         frame = 0
         const c = canvas.value
@@ -114,13 +125,21 @@ export const EditorRoot = defineComponent({
         const r = c.getBoundingClientRect()
         if (y < r.top || y > r.bottom) { ui.hover.value = null; return }
         const root = c.getRootNode() as Document | ShadowRoot
-        const hit = root.elementFromPoint(r.left + r.width / 2, y)
-        const block = hit?.closest<HTMLElement>('[data-block]')?.dataset.block ?? null
-        const top = topLevel(editor.tree, block)
+        const at = root.elementFromPoint(x, y)
         // Over the tools themselves the part stays the same.
-        if (top !== null || !hit?.closest('.gut')) ui.hover.value = top
+        if (at?.closest('.gut, .part-tools')) return
+        const under = at?.closest<HTMLElement>('[data-block]')?.dataset.block
+        if (under !== undefined) { ui.hover.value = partOf(editor, under); return }
+        const row = root.elementFromPoint(r.left + r.width / 2, y)?.closest<HTMLElement>('[data-block]')?.dataset.block ?? null
+        ui.hover.value = topLevel(editor.tree, row)
       })
     }
+
+    // The faint wash follows the part under the pointer. An attribute, not a class: Vue owns the part's class.
+    watch(ui.hover, (now, was) => {
+      if (was !== null) editor.blockElement(was)?.removeAttribute('data-hover')
+      if (now !== null) editor.blockElement(now)?.setAttribute('data-hover', '')
+    })
 
     // Fullscreen: the field goes into the top layer.
     watch(ui.full, (v) => {
@@ -210,6 +229,7 @@ export const EditorRoot = defineComponent({
             h(BlockList, { parent: null }),
             h('p', { id: ACTIONS_ID, hidden: true }, editor.strings.blockActions),
           ]),
+          marks.value ? h(marks.value, { findings: checks.findings }) : null,
           !readOnly && empty.value && starters.value.length > 0 ? h('div', { class: 'starter' }, [
             h('span', { class: 'lab' }, t.startWith),
             ...starters.value.map((item) => h('button', {
@@ -235,10 +255,11 @@ export const EditorRoot = defineComponent({
             placement.value === 'bubble' ? h(FormatBar, { placement: 'bubble' }) : null,
             h(AddMenu),
             h(PartOptions),
+            h(PicturePanel),
           ]),
         ]),
-        h(FindBar),
-        h(StatusLine),
+        // One sticky foot: the find bar sits on the status line however tall a wrapped tip makes it.
+        h('div', { class: 'foot' }, [h(FindBar), h(StatusLine, { checks })]),
         placement.value === 'touch' && !readOnly ? h(FormatBar, { placement: 'touch' }) : null,
         h(HelpDialog),
         h(SourceDialog),

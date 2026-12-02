@@ -26,6 +26,8 @@ const PATHS = {
   right: ['M5 12h14M13 6l6 6-6 6'],
   merge: ['M3 6h18v12H3z', 'M4 12h5M15 12h5', 'm7 9.5 2.5 2.5L7 14.5M17 9.5 14.5 12l2.5 2.5'],
   split: ['M3 6h18v12H3z', 'M12 6v12'],
+  /** Columns taken apart: their parts one under another. */
+  stack: ['M4 4h16v6H4zM4 14h16v6H4z'],
   cols2: ['M4 5h7v14H4zM13 5h7v14h-7z'],
   cols3: ['M3 5h5v14H3zM9.5 5h5v14h-5zM16 5h5v14h-5z'],
   cols21: ['M3 5h11v14H3zM16 5h5v14h-5z'],

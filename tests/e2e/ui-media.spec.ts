@@ -69,6 +69,91 @@ test('clicking the file chooser button makes its picture the active part', async
   await expect(page.locator('.stems + .gut [data-pz-legs="p"]')).toBeVisible()
 })
 
+test('text around a picture: Left floats it, the text and a heading run beside it; on a phone it takes the line; None ends it', async ({ page }) => {
+  await open(page, [
+    block('core/image', 'p', { src: '/svg/proza-znacka-oranzova.svg', alt: 'Mark', naturalWidth: 400, naturalHeight: 400 }),
+    para('Short.', 'a'), { id: 'h', type: 'core/heading', attrs: { level: 3, content: { text: 'Beside the picture', formats: [] } } }, para('More text.', 'b'),
+  ])
+  await page.locator('[data-block="p"] img').click()
+  await page.locator('.gut:not(.is-hover) .cfg').click()
+  await options(page).getByRole('group', { name: 'Text around it' }).getByRole('button', { name: 'Left' }).click()
+  // A picture as wide as the column leaves no room for text: it becomes the middle size, and Align no longer applies.
+  expect(await attrs(page, 'p')).toMatchObject({ float: 'start', width: 'm', align: '' })
+  await expect(options(page).getByRole('group', { name: 'Align' })).toHaveCount(0)
+  expect(await page.evaluate(() => window.__editor!.editor.getHTML())).toContain('<figure class="pz-image pz-width-m pz-float-start">')
+  await page.keyboard.press('Escape')
+  const box = async (id: string) => (await page.locator(`[data-block="${id}"]`).boundingBox())!
+  // Where the heading's words start: its box runs under the picture, its lines beside it.
+  const words = (id: string) => page.locator(`[data-block="${id}"] [data-field]`).evaluate((el) => {
+    const r = el.ownerDocument.createRange()
+    r.selectNodeContents(el)
+    return r.getClientRects()[0]!.x
+  })
+  await expect.poll(async () => (await words('h')) >= (await box('p')).x + (await box('p')).width).toBe(true)
+  // A phone's column is too narrow for text beside a picture.
+  const preview = page.getByRole('toolbar', { name: 'Editor tools' }).getByRole('button', { name: 'Device preview' })
+  await preview.click()
+  await page.getByRole('menuitemradio', { name: /^Phone/ }).click()
+  await expect.poll(async () => (await box('a')).y >= (await box('p')).y + (await box('p')).height).toBe(true)
+  await preview.click()
+  await page.getByRole('menuitemradio', { name: /^Editor width/ }).click()
+  await page.locator('[data-block="p"] img').click()
+  await page.locator('.gut:not(.is-hover) .cfg').click()
+  await options(page).getByRole('group', { name: 'Text around it' }).getByRole('button', { name: 'None' }).click()
+  expect(await attrs(page, 'p')).toMatchObject({ float: '' })
+  await expect(options(page).getByRole('group', { name: 'Align' })).toHaveCount(1)
+})
+
+test.describe('a picture in text', () => {
+  const inText = (id: string, text: string, at: number, a: Record<string, string> = {}) => ({
+    id, type: 'core/paragraph', attrs: { content: { text, formats: [{ type: 'image', start: at, end: at + 1, attrs: { src: '/png/favicon-48.png', alt: '', ...a } }] } },
+  })
+  const content = (page: Page, i = 0) => page.evaluate((n) => window.__editor!.json().blocks[n]!.attrs.content, i)
+  const panel = (page: Page) => page.getByRole('dialog', { name: 'Picture in text' })
+  const sides = (page: Page) => panel(page).getByRole('group', { name: 'Text around it' })
+
+  test('a click selects it and opens its panel; description and side are saved; there is no None; Escape goes back after it', async ({ page }) => {
+    await open(page, [inText('a', 'See \uFFFC here.', 4)])
+    await page.locator('[data-block="a"] img').click()
+    await expect(panel(page)).toBeVisible()
+    expect(await page.evaluate(() => window.__editor!.editor.selection)).toMatchObject({ kind: 'text', blockId: 'a', anchor: 4, focus: 5 })
+    await panel(page).getByRole('textbox', { name: /^Description/ }).fill('Logo of the village')
+    await page.keyboard.press('Enter')
+    await sides(page).getByRole('button', { name: 'Left' }).click()
+    await expect(sides(page).getByRole('button')).toHaveCount(2)
+    expect(await content(page)).toMatchObject({ formats: [{ type: 'image', attrs: { alt: 'Logo of the village', float: 'start' } }] })
+    await expect(panel(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toBeHidden()
+    expect(await page.evaluate(() => window.__editor!.editor.selection)).toMatchObject({ kind: 'text', blockId: 'a', anchor: 5, focus: 5 })
+  })
+
+  test('Picture in text from More: a web address puts it at the start of the part, at the end of the line, and asks for its description', async ({ page }) => {
+    await open(page, [para('One two three', 'b')], '?preset=full')
+    await caret(page, 'b', 5)
+    // At a bare caret the bar is the pointer's (no toolbar role): found by its label.
+    await page.locator('#editor .fmt-bubble [aria-label="More formatting"]').click()
+    await page.getByRole('menuitem', { name: 'Picture in text…' }).click()
+    await expect(panel(page).getByRole('textbox', { name: 'Web address of the picture' })).toBeFocused()
+    await page.keyboard.type('/png/favicon-48.png')
+    await page.keyboard.press('Enter')
+    await expect(panel(page).getByRole('textbox', { name: /^Description/ })).toBeFocused()
+    expect(await content(page)).toEqual({ text: '\uFFFCOne two three', formats: [{ type: 'image', start: 0, end: 1, attrs: { src: '/png/favicon-48.png', alt: '', float: 'end' } }] })
+  })
+
+  test('alone in its paragraph it can become a picture part; Remove takes a picture out of the text', async ({ page }) => {
+    await open(page, [inText('a', '\uFFFC', 0, { alt: 'Logo', float: 'end' }), inText('b', 'See \uFFFC here.', 4, { alt: 'Mark' })])
+    await page.locator('[data-block="b"] img').click()
+    await expect(panel(page).getByRole('button', { name: 'Make it a picture part' })).toHaveCount(0)
+    await panel(page).getByRole('button', { name: 'Remove' }).click()
+    expect(await content(page, 1)).toEqual({ text: 'See  here.', formats: [] })
+    await page.locator('[data-block="a"] img').click()
+    await panel(page).getByRole('button', { name: 'Make it a picture part' }).click()
+    const first = await page.evaluate(() => window.__editor!.json().blocks[0]!)
+    expect(first).toMatchObject({ type: 'core/image', attrs: { src: '/png/favicon-48.png', alt: 'Logo', float: 'end', width: 'm' } })
+  })
+})
+
 test('width, alignment, decorative and caption', async ({ page }) => {
   await open(page, [para('Intro', 'a'), block('core/image', 'p', { src: '/png/favicon-48.png', alt: 'Logo' })])
   await page.locator('[data-block="p"] img').click()

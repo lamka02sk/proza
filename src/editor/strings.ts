@@ -48,9 +48,15 @@ export interface Strings {
   readonly acrossLabel: string
   pasted(count: number): string
   moved(position: number, total: number): string
+  /** A move took parts out of a container, or into another one (a neighbouring column), by its name. */
+  movedOut(container: string): string
+  movedInto(container: string): string
   changedTo(name: string): string
   /** A group's parts took its place. */
   readonly ungrouped: string
+  /** Columns: one more was added; their parts took their place. */
+  readonly columnAdded: string
+  readonly columnsApart: string
   /** Names of transforms (Turn into), by id; plugins add theirs. */
   readonly transformNames: Readonly<Record<string, string>>
   /** Announced after a transform. */

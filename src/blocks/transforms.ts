@@ -6,6 +6,7 @@
 import type { Change, StructureContext, Transform } from '../editor/editing'
 import { stopsIn } from '../editor/editing'
 import { Draft, canHold, cleanup, newBlock, stopEdge } from '../editor/structure'
+import { OBJECT_CHAR, type RichTextValue } from '../model/richtext'
 import { COLUMN, COLUMNS, GROUP, ratioFor } from './layout'
 import { GALLERY, IMAGE } from './media'
 
@@ -30,10 +31,12 @@ const groupWrap: Transform = {
   run: (ctx, ids) => {
     const d = new Draft(ctx)
     const list = siblings(d, ids)
-    if (!list) return null
+    // One group is not wrapped in another: nothing would seem to happen.
+    if (!list || (list.length === 1 && d.node(list[0]!).type === GROUP)) return null
     const parent = d.parent(list[0]!)
     if (!canHold(d, parent, GROUP)) return null
-    const group = newBlock(ctx, GROUP, {}, [])
+    // A panel, as the add menu's group: a plain group would not show.
+    const group = newBlock(ctx, GROUP, { look: 'panel' }, [])
     d.insert(parent, d.index(list[0]!), [group])
     if (!list.every((id) => canHold(d, group.id, d.node(id).type))) return null
     d.move(list, group.id, 0)
@@ -47,7 +50,7 @@ const columnsWrap: Transform = {
   run: (ctx, ids) => {
     const d = new Draft(ctx)
     const list = siblings(d, ids)
-    if (!list || list.length > 4) return null
+    if (!list || list.length > 4 || (list.length === 1 && d.node(list[0]!).type === COLUMNS)) return null
     const parent = d.parent(list[0]!)
     if (!canHold(d, parent, COLUMNS)) return null
     // One part still makes two columns: the second waits, empty, for what goes beside it.
@@ -94,7 +97,41 @@ const imagesFromGallery: Transform = {
   },
 }
 
+/**
+ * A paragraph that holds nothing but a picture (old TinyMCE content: `<p><img></p>`) as a picture part:
+ * its description, size, float and link come along; the paragraph's centring becomes the part's.
+ */
+const imageFromText: Transform = {
+  id: 'core/image/from-text', type: IMAGE,
+  title: (s) => s.transformNames['core/image/from-text'] ?? IMAGE,
+  run: (ctx, ids) => {
+    const d = new Draft(ctx)
+    if (ids.length !== 1 || !d.has(ids[0]!)) return null
+    const id = ids[0]!
+    const node = d.node(id)
+    const v = node.attrs.content as RichTextValue | undefined
+    if (node.type !== 'core/paragraph' || v?.text !== OBJECT_CHAR) return null
+    const a = v.formats.find((f) => f.type === 'image')?.attrs
+    if (!a?.src) return null
+    const parent = d.parent(id)
+    if (!canHold(d, parent, IMAGE)) return null
+    const w = Number(a.width ?? 0), h = Number(a.height ?? 0)
+    const href = v.formats.find((f) => f.type === 'link')?.attrs?.href
+    const align = node.attrs.textAlign === 'center' || node.attrs.textAlign === 'end' ? node.attrs.textAlign : ''
+    const picture = newBlock(ctx, IMAGE, {
+      src: a.src, alt: a.alt ?? '',
+      ...(w > 0 && h > 0 ? { naturalWidth: w, naturalHeight: h } : {}),
+      ...(a.float ? { float: a.float, width: 'm' } : align !== '' ? { align } : {}),
+      ...(href ? { href } : {}),
+      ...(a.style ? { imgStyle: a.style } : {}), ...(a.class ? { imgClass: a.class } : {}),
+    }, [])
+    d.insert(parent, d.index(id), [picture])
+    d.remove([id])
+    return d.done({ kind: 'blocks', anchorId: picture.id, focusId: picture.id }, { announce: ctx.strings.transformed(imageFromText.title(ctx.strings)) })
+  },
+}
+
 export const groupTransforms: readonly Transform[] = [groupWrap]
 export const columnsTransforms: readonly Transform[] = [columnsWrap]
 export const galleryTransforms: readonly Transform[] = [galleryFromImages]
-export const imageTransforms: readonly Transform[] = [imagesFromGallery]
+export const imageTransforms: readonly Transform[] = [imagesFromGallery, imageFromText]

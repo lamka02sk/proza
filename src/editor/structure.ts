@@ -170,6 +170,27 @@ export function isFixed(ctx: Pick<StructureContext, 'tree' | 'editing'>, id: str
   return node !== undefined && ctx.editing.get(node.type)?.fixed === true
 }
 
+/** A block that frames others and takes any part (a column, a group, a fold-out; decision 0021). */
+export function isOpenContainer(ctx: Pick<StructureContext, 'tree' | 'editing' | 'schemas'>, id: string): boolean {
+  const node = ctx.tree.nodes.get(id)
+  if (node === undefined || ctx.editing.get(node.type)?.frame !== true) return false
+  const children = ctx.schemas.get(node.type)?.children
+  return children !== undefined && children !== false && children.allowed === undefined
+}
+
+/**
+ * The part around `id`: the innermost block that is `id` or holds it whose parent is the
+ * document or an open container (text in a column; a selected column gives its Columns). Null: no such block.
+ */
+export function partAround(ctx: Pick<StructureContext, 'tree' | 'editing' | 'schemas'>, id: string): string | null {
+  for (let at = id; ctx.tree.nodes.has(at);) {
+    const p = parentOf(ctx.tree, at)
+    if (p === null || isOpenContainer(ctx, p)) return at
+    at = p
+  }
+  return null
+}
+
 function isEmptyContainer(d: Draft, id: string): boolean {
   const node = d.node(id)
   return d.kids(id).length === 0 && (d.def(id)?.fields ?? []).every((f) => fieldValue(node, f.attr).text === '')
@@ -527,7 +548,12 @@ export function removeBlocks(ctx: StructureContext, ids: readonly string[]): Cha
   return d.done(target ?? { kind: 'none' }, { announce: ctx.strings.removed(order.length) })
 }
 
-/** Move sibling blocks one place up (-1) or down (1) inside their parent. */
+/**
+ * Move sibling blocks one place up (-1) or down (1) inside their parent. At the edge of an
+ * open container they step out of it (decision 0021): before or after it when its parent takes
+ * them, otherwise into its neighbour there (the next column: its end going up, its start going
+ * down), otherwise the same one level up. They never enter any other container.
+ */
 export function moveBlocks(ctx: StructureContext, ids: readonly string[], dir: -1 | 1, selection: EditorSelection): Change | null {
   const d = new Draft(ctx)
   const order = topmost(ctx.tree, ids)
@@ -538,10 +564,47 @@ export function moveBlocks(ctx: StructureContext, ids: readonly string[], dir: -
   const kids = d.kids(parent)
   const i = kids.indexOf(first), j = kids.indexOf(last)
   if (order.some((id) => d.parent(id) !== parent) || j - i + 1 !== order.length) return null
-  if (dir < 0 ? i === 0 : j === kids.length - 1) return null
-  const index = dir < 0 ? i - 1 : i + 1
-  d.move(order, parent, index)
-  return d.done(selection, { announce: ctx.strings.moved(index + 1, kids.length) })
+  if (!(dir < 0 ? i === 0 : j === kids.length - 1)) {
+    const index = dir < 0 ? i - 1 : i + 1
+    d.move(order, parent, index)
+    return d.done(selection, { announce: ctx.strings.moved(index + 1, kids.length) })
+  }
+  if (parent === null || !isOpenContainer(ctx, parent)) return null
+  const fits = (p: ParentId): boolean => order.every((id) => canHold(d, p, d.node(id).type))
+  for (let f = parent; ;) {
+    const g = d.parent(f)
+    if (fits(g)) {
+      const announce = crossed(d, parent, g)
+      d.move(order, g, d.index(f) + (dir < 0 ? 0 : 1))
+      cleanup(d, parent)
+      return d.done(selection, { announce })
+    }
+    if (g === null) return null
+    const next = d.kids(g)[d.index(f) + dir]
+    if (next !== undefined && fits(next)) {
+      const announce = crossed(d, parent, next)
+      const lone = loneEmpty(d, next)
+      d.move(order, next, dir < 0 ? d.kids(next).length : 0)
+      if (lone !== null) d.remove([lone])
+      cleanup(d, parent)
+      return d.done(selection, { announce })
+    }
+    f = g
+  }
+}
+
+/** An open container's only part when that is an empty text: parts moved in take its place (decision 0021). */
+function loneEmpty(d: Draft, parent: ParentId): string | null {
+  if (parent === null || !isOpenContainer(d.ctx, parent)) return null
+  const held = d.kids(parent)
+  return held.length === 1 && isEmptyBlock(d, held[0]!) ? held[0]! : null
+}
+
+/** What a move from `from` to `to` (another parent) says: out of the container it leaves, or into the one it enters. */
+function crossed(d: Draft, from: ParentId, to: ParentId): string {
+  const name = (id: string): string => d.def(id)?.title(d.node(id), d.ctx.strings) ?? d.node(id).type
+  for (let at = from; at !== null; at = d.parent(at)) if (d.parent(at) === to) return d.ctx.strings.movedOut(name(at))
+  return d.ctx.strings.movedInto(name(to!))
 }
 
 /** Copies of sibling blocks right after them. A caret in one block lands at the same place in its copy. */
@@ -745,7 +808,10 @@ export function moveBlocksTo(ctx: StructureContext, ids: readonly string[], pare
   // Already there (together, at that place): nothing to do.
   const now = d.kids(parent)
   if (from === parent && now.indexOf(first) === index && now.slice(index, index + order.length).join() === order.join()) return null
+  const lone = from === parent ? null : loneEmpty(d, parent)
+  const announce = from === parent ? null : crossed(d, from, parent)
   d.move(order, parent, index)
+  if (lone !== null) d.remove([lone])
   cleanup(d, from)
-  return d.done(selection, { announce: ctx.strings.moved(index + 1, d.kids(parent).length) })
+  return d.done(selection, { announce: announce ?? ctx.strings.moved(d.kids(parent).indexOf(first) + 1, d.kids(parent).length) })
 }

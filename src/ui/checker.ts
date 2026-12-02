@@ -5,31 +5,41 @@
  * problem says what to do, with Go to it and its repair when there is one.
  * While the panel is open the text of each problem is marked in the canvas
  * (Custom Highlight API), the focused one more strongly.
+ *
+ * With `a11y.inline` the problems are marked while writing too (marks.ts).
  */
-import { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, shallowRef, useId, watch, type Ref } from 'vue'
+import { computed, defineComponent, h, nextTick, onBeforeUnmount, ref, useId, watch, type Ref } from 'vue'
 import { stopsIn } from '../editor/editing'
 import { blocks as blockSelection, caret } from '../editor/selection'
 import type { Editor, Finding } from '../editor/editor'
-import { topLevel, useUi, type Ui } from './context'
+import { partOf, useUi, type Ui } from './context'
 import { icon } from './icons'
 
-const MARK = 'pz-check'
+export const MARK = 'pz-check'
 const MARK_CURRENT = 'pz-check-current'
 /** The rule groups in their order; a plugin's own groups follow. */
 const GROUPS = ['media', 'structure', 'tables', 'links', 'text']
 
-/**
- * The findings, kept fresh while the text changes: after a pause, so typing never runs the rules.
- * One per interface; the status line's count and the panel share it.
- */
-export function useFindings(editor: Editor): { findings: Ref<readonly Finding[]>; refresh: () => void; stop: () => void } {
-  const findings = shallowRef<readonly Finding[]>([])
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const refresh = (): void => { clearTimeout(timer); timer = undefined; findings.value = editor.check({ current: true }) }
-  const later = (): void => { clearTimeout(timer); timer = setTimeout(refresh, 600) }
-  const offs = [editor.on('change', later), editor.on('selection', later)]
-  refresh()
-  return { findings, refresh, stop: () => { clearTimeout(timer); for (const off of offs) off() } }
+/** Whether a finding marks words; otherwise its whole part is the problem (a picture without a description). */
+export const hasWords = (f: Finding): f is Finding & { attr: string; start: number; end: number } =>
+  f.attr !== undefined && f.start !== undefined && f.end !== undefined && f.end > f.start
+
+/** Paints the words of findings as one named highlight; fields painted last time and not now are cleared. */
+export function highlighter(editor: Editor, name: string): (list: readonly Finding[]) => void {
+  let painted = new Map<string, { blockId: string; attr: string }>()
+  return (list) => {
+    const by = new Map<string, { blockId: string; attr: string; ranges: { start: number; end: number }[] }>()
+    for (const f of list) {
+      if (!hasWords(f)) continue
+      const key = `${f.blockId}\u0000${f.attr}`
+      let e = by.get(key)
+      if (!e) by.set(key, (e = { blockId: f.blockId, attr: f.attr, ranges: [] }))
+      e.ranges.push({ start: f.start, end: f.end })
+    }
+    for (const [key, at] of painted) if (!by.has(key)) editor.field(at.blockId, at.attr)?.setHighlight(name, [])
+    for (const e of by.values()) editor.field(e.blockId, e.attr)?.setHighlight(name, e.ranges)
+    painted = by
+  }
 }
 
 /** Where a finding is: its text when it has some, else the first field of its part, else the part (with its options for a picture). */
@@ -37,6 +47,8 @@ export function goToFinding(ui: Ui, f: Finding): void {
   const { editor } = ui
   if (!editor.tree.nodes.has(f.blockId)) return
   if (f.attr !== undefined) {
+    // A picture in text is described in its panel, which opens on the selected picture (picture.ts).
+    if (f.rule === 'alt-missing-inline' || f.rule === 'alt-filename') ui.pictureFocus.value = true
     editor.select({ kind: 'text', blockId: f.blockId, field: f.attr, anchor: f.start ?? 0, focus: f.end ?? f.start ?? 0 })
     return
   }
@@ -46,7 +58,7 @@ export function goToFinding(ui: Ui, f: Finding): void {
   editor.select(blockSelection(f.blockId))
   // Descriptions, captions and titles are set in the part options; they open once the focus is on the part.
   ui.add.value = null
-  void nextTick(() => nextTick(() => { ui.options.value = topLevel(editor.tree, f.blockId) }))
+  void nextTick(() => nextTick(() => { ui.options.value = partOf(editor, f.blockId) }))
 }
 
 export const CheckPanel = defineComponent({
@@ -71,29 +83,13 @@ export const CheckPanel = defineComponent({
     /** Indexes in the order they are shown, for the arrow keys. */
     const shown = computed(() => groups.value.flatMap((g) => g.items))
 
-    /** Mark the problems' text in the canvas; the fields painted last time are cleared first. */
-    let painted = new Set<string>()
+    /** Mark the problems' text in the canvas, the focused one more strongly. With inline marks on, those mark the others. */
+    const paintAll = ui.checkMarks ? null : highlighter(editor, MARK)
+    const paintCurrent = highlighter(editor, MARK_CURRENT)
     const paint = (clear = false): void => {
-      const by = new Map<string, { blockId: string; attr: string; all: { start: number; end: number }[]; current: { start: number; end: number }[] }>()
-      const active = shown.value[focus.value]
-      if (!clear) props.findings.value.forEach((f, i) => {
-        if (f.attr === undefined || f.start === undefined || f.end === undefined) return
-        const key = `${f.blockId}\u0000${f.attr}`
-        let e = by.get(key)
-        if (!e) by.set(key, (e = { blockId: f.blockId, attr: f.attr, all: [], current: [] }))
-        ;(i === active ? e.current : e.all).push({ start: f.start, end: f.end })
-      })
-      for (const key of painted) {
-        if (by.has(key)) continue
-        const [b, a] = key.split('\u0000') as [string, string]
-        editor.field(b, a)?.setHighlight(MARK, [])
-        editor.field(b, a)?.setHighlight(MARK_CURRENT, [])
-      }
-      for (const e of by.values()) {
-        editor.field(e.blockId, e.attr)?.setHighlight(MARK, e.all)
-        editor.field(e.blockId, e.attr)?.setHighlight(MARK_CURRENT, e.current)
-      }
-      painted = new Set(by.keys())
+      const active = props.findings.value[shown.value[focus.value] ?? -1]
+      paintAll?.(clear ? [] : props.findings.value.filter((f) => f !== active))
+      paintCurrent(clear || !active ? [] : [active])
     }
     watch([props.findings, focus], () => { paint() }, { immediate: true })
     onBeforeUnmount(() => { paint(true) })
@@ -107,8 +103,11 @@ export const CheckPanel = defineComponent({
       const f = props.findings.value[i]
       if (f) editor.blockElement(f.blockId)?.scrollIntoView({ block: 'nearest' })
     }
-    // Open on the first problem, and say how many there are, of the text as it is now.
+    // Open on the first problem (of the part whose badge opened the panel), and say how many there are, of the text as it is now.
     props.refresh()
+    const at = ui.checkAt.value
+    ui.checkAt.value = null
+    if (at !== null) focus.value = Math.max(0, shown.value.findIndex((i) => partOf(editor, props.findings.value[i]!.blockId) === at))
     void nextTick(() => {
       focusRow()
       editor.announce(t.checkFound(props.findings.value.length))
@@ -195,3 +194,4 @@ export const CheckPanel = defineComponent({
     }
   },
 })
+

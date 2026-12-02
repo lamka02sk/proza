@@ -46,7 +46,9 @@ export const LEGACY_STYLES: readonly string[] = [
 ]
 
 /** Properties Proza itself writes in legacy output for what its own controls set (alignment, size, a palette colour): always published. */
-export const PROZA_STYLES: readonly string[] = ['text-align', 'margin-inline', 'margin-inline-start', 'font-size', 'line-height', 'color', 'background-color']
+export const PROZA_STYLES: readonly string[] = ['text-align', 'margin-inline', 'margin-inline-start', 'font-size', 'line-height', 'color', 'background-color',
+  // A picture the text flows around.
+  'float', 'max-width', 'height', 'margin']
 
 /** The sandbox of a listed site's frame unless the host says otherwise: scripts and forms work, the page stays out of reach. */
 export const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation'

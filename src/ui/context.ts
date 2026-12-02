@@ -8,7 +8,7 @@ import type { Autosave } from '../editor/autosave'
 import type { Editor, FormatTarget, ImportEvent } from '../editor/editor'
 import type { InserterItem } from '../editor/editing'
 import { focusBlock } from '../editor/selection'
-import { type InsertAt, insertBlocks, newBlock } from '../editor/structure'
+import { type InsertAt, insertBlocks, newBlock, partAround } from '../editor/structure'
 import { contrastRatio } from '../model/color'
 import { DOC_VERSION, validateDoc } from '../model/schema'
 import { type Block, type Tree, childrenOf, parentOf } from '../model/tree'
@@ -131,6 +131,8 @@ export interface UiOptions {
   readonly inspectorPanels?: readonly InspectorPanel[]
   /** Justified text is offered in Align (off by default: it harms readability). */
   readonly justify?: boolean
+  /** The checker's problems marked in the canvas while writing (`a11y.inline`). */
+  readonly checkMarks?: boolean
   /** Draft recovery: a draft from an earlier visit is offered back at the top of the field. */
   readonly draft?: Autosave | null
   /** The host's attachment manager, and where its answers arrive (the editor's host element). */
@@ -152,17 +154,21 @@ export interface Ui {
   readonly palette: readonly ColorPreset[]
   /** Focus is somewhere in the editor (field, tools, menus). */
   readonly focused: Ref<boolean>
-  /** The top-level part holding the selection: its tools show. */
+  /** The part holding the selection (decision 0021, `partOf`): its tools show. */
   readonly part: ComputedRef<string | null>
-  /** The top-level part under the pointer. */
+  /** The part under the pointer. */
   readonly hover: Ref<string | null>
   readonly add: Ref<AddTarget | null>
   /** The part whose options are open. */
   readonly options: Ref<string | null>
-  /** The settings button rendered beside the active part. */
+  /** The button beside the active part that opens its options (the settings button, or the stems inside a container). */
   readonly settingsButton: Ref<HTMLElement | null>
   /** The format bar shows the link field. */
   readonly linking: Ref<boolean>
+  /** Picture in text (More formatting): the picture panel asks for a picture to put at this selection. */
+  readonly pictureNew: Ref<{ readonly blockId: string; readonly field: string; readonly anchor: number; readonly focus: number } | null>
+  /** The picture panel's next opening puts the focus in the description (Go to from the check, a new picture). */
+  readonly pictureFocus: Ref<boolean>
   /** Device preview (`preview`): the canvas narrowed to a device's width. */
   readonly preview: Ref<Preview>
   /** The part inside the open options' part that they act on (a text in a column); null: the default. */
@@ -193,6 +199,9 @@ export interface Ui {
   readonly toolbarItems: readonly ToolbarItem[]
   readonly inspectorPanels: readonly InspectorPanel[]
   readonly justify: boolean
+  readonly checkMarks: boolean
+  /** The part whose first problem the check panel opens on (a mark's badge); null: the first problem. */
+  readonly checkAt: Ref<string | null>
   // More tools
   readonly findOpen: Ref<boolean>
   /** Spaces, non-breaking spaces and paragraph ends shown (TinyMCE `visualchars`). */
@@ -231,6 +240,14 @@ export function topLevel(tree: Tree, id: string | null): string | null {
   if (cur === null || !tree.nodes.has(cur)) return null
   for (let p = parentOf(tree, cur); p !== null; p = parentOf(tree, p)) cur = p
   return cur
+}
+
+/**
+ * The part around `id` (decision 0021): the innermost block holding it whose parent is the
+ * document or an open container. Its tools, plus and options are the ones the interface shows.
+ */
+export function partOf(editor: Editor, id: string | null): string | null {
+  return id === null ? null : partAround(editor.context(), id)
 }
 
 function emptyParagraph(tree: Tree, id: string): boolean {
@@ -376,13 +393,15 @@ export function createUi(editor: Editor, t: UiStrings, options: UiOptions = {}):
     focused: ref(false),
     part: computed(() => {
       track(editor.revision.value)
-      return topLevel(editor.tree, focusBlock(editor.selectionRef.value))
+      return partOf(editor, focusBlock(editor.selectionRef.value))
     }),
     hover: ref(null),
     add: ref(null),
     options: ref(null),
     settingsButton: shallowRef(null),
     linking: ref(false),
+    pictureNew: shallowRef(null),
+    pictureFocus: ref(false),
     preview: ref<Preview>(''),
     optionsFor: ref(null),
     full: ref(false),
@@ -405,6 +424,8 @@ export function createUi(editor: Editor, t: UiStrings, options: UiOptions = {}):
     toolbarItems: options.toolbarItems ?? [],
     inspectorPanels: options.inspectorPanels ?? [],
     justify: options.justify === true,
+    checkMarks: options.checkMarks === true,
+    checkAt: ref(null),
     findOpen: ref(false),
     invisibles: ref(false),
     outlines: ref(false),

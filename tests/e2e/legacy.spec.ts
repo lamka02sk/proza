@@ -50,6 +50,9 @@ const CASES: readonly (readonly [string, string, readonly string[]])[] = [
   ['an icon', '<p><i class="icon icon-file"></i> File</p>', ['<p><i class="icon icon-file"></i> File</p>']],
   ['a link with a title and classes', '<p><a href="/a" class="btn md:px-5" title="Go">Go</a></p>', ['<a class="btn md:px-5" href="/a" title="Go">Go</a>']],
   ['a picture with its own style', '<figure class="image"><img src="/a.jpg" alt="A" style="float: left;"></figure>', ['<figure class="image"><img src="/a.jpg" alt="A"', 'style="float: left"']],
+  // Proza's own output for a picture part the text flows around: the float is the part's again.
+  ['a picture part the text flows around', '<figure style="float: left; max-width: 50%; margin: 0 1.25em .5em 0"><img src="/a.jpg" alt="A"></figure>',
+    ['<figure style="float: left; max-width: 50%; margin: 0 1.25em .5em 0"><img src="/a.jpg" alt="A"']],
   ['a picture inside text', '<p>Before <img src="/a.png" alt="A" style="vertical-align: middle;"> after</p>', ['<p>Before <img src="/a.png" alt="A" style="vertical-align: middle"> after</p>']],
   ['a table as written', '<table border="1" cellspacing="0"><colgroup><col width="120"></colgroup><tr><td valign="top">A</td></tr></table>', ['<table border="1" cellspacing="0"><colgroup><col style="width: 120px"></colgroup><tbody><tr><td style="vertical-align: top">A</td></tr></tbody></table>']],
   ['an empty line', '<p>&nbsp;</p>', ['<p> </p>']],
@@ -67,6 +70,13 @@ test.describe('each construction survives', () => {
       expect(r.again).toBe(r.html)
     })
   }
+})
+
+test('a float Proza wrote reads back as the picture part\'s float, so its option shows it', async ({ page }) => {
+  await harness(page)
+  const r = await run(page, '<figure style="float: right; max-width: 50%; margin: 0 0 .5em 1.25em"><img src="/a.jpg" alt="A"></figure>') as LegacyResult & { blocks: { attrs: Record<string, unknown> }[] }
+  expect(r.blocks[0]!.attrs).toMatchObject({ float: 'end' })
+  expect(r.blocks[0]!.attrs.htmlStyle).toBeUndefined()
 })
 
 test('without the policy nothing changes', async ({ page }) => {

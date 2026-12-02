@@ -102,8 +102,9 @@
           "formats": []
         },
         "anchor": "",
-        "align": "start",
-        "bleed": ""
+        "align": "",
+        "bleed": "",
+        "float": "start"
       }
     },
     {
@@ -496,7 +497,8 @@
         },
         "anchor": "",
         "align": "",
-        "bleed": ""
+        "bleed": "",
+        "float": ""
       }
     },
     {
@@ -516,7 +518,8 @@
         },
         "anchor": "",
         "align": "center",
-        "bleed": ""
+        "bleed": "",
+        "float": ""
       }
     }
   ],

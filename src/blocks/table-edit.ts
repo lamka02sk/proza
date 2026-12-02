@@ -8,7 +8,7 @@
  * how the page shows it on a narrow screen, not how it is edited.
  */
 import { checksFor } from './checks'
-import { type PropType, computed, defineComponent, h, onBeforeUnmount, reactive, ref, useId, watch } from 'vue'
+import { type PropType, computed, defineComponent, h, onBeforeUnmount, reactive, useId, watch } from 'vue'
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuRoot, DropdownMenuTrigger, ToolbarButton, ToolbarRoot } from 'reka-ui'
 import type { Operation } from '../model/operations'
 import type { BlockNode } from '../model/tree'
@@ -17,6 +17,7 @@ import { BlockList, RichTextView, type WrapperProps, useEditor } from '../ui/can
 import { track, useUi } from '../ui/context'
 import { Seg, checkbox } from '../ui/controls'
 import { type IconName, icon } from '../ui/icons'
+import { useStepAside } from '../ui/bar'
 import { type Box, measure } from '../ui/parts'
 import { defineBlock } from './define'
 import { table, tableCell, tableRow } from './table'
@@ -125,34 +126,9 @@ const TableTools = defineComponent({
     }, { immediate: true, flush: 'post' })
     onBeforeUnmount(() => { ro?.disconnect() })
 
-    // The bar sits over the row above (design). It steps aside while the pointer is over another cell, and when
-    // the pointer comes onto it from another cell, so that cell stays clickable; from the active cell, or from
-    // outside the table, the pointer reaches the bar.
-    const away = ref(false)
-    let bar: HTMLElement | null = null
-    let armed = true
-    const onMove = (e: PointerEvent): void => {
-      const a = active.value
-      if (!a || !bar) { away.value = false; return }
-      const over = e.target instanceof Element ? e.target.closest<HTMLElement>('td[data-block], th[data-block]') : null
-      const r = bar.getBoundingClientRect()
-      const cell = editor.blockElement(a.cell)?.getBoundingClientRect()
-      // The bar and the gap down to the active cell.
-      const corridor = e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 8 && e.clientY <= (cell ? cell.top + 2 : r.bottom + 8)
-      if (over?.dataset.block === a.cell) armed = true
-      else if (over === null && !corridor) armed = true
-      else if (over !== null && !corridor) armed = false
-      away.value = corridor ? !armed : over !== null && over.dataset.block !== a.cell
-    }
-    watch(() => ui.work.value, (work, before) => {
-      before?.removeEventListener('pointermove', onMove)
-      work?.addEventListener('pointermove', onMove)
-    }, { immediate: true })
-    onBeforeUnmount(() => { ui.work.value?.removeEventListener('pointermove', onMove) })
-    const setBar = (el: unknown): void => {
-      const node: unknown = el && typeof el === 'object' && '$el' in el ? (el).$el : el
-      bar = node instanceof HTMLElement ? node : null
-    }
+    // The bar sits over the row above (design) and steps aside over another cell, so that cell stays clickable.
+    const { away, setBar } = useStepAside(ui, 'td[data-block], th[data-block]', (el) => el.dataset.block === active.value?.cell,
+      () => (active.value ? editor.blockElement(active.value.cell) : null))
 
     const run = (change: Parameters<typeof editor.apply>[0]): void => { editor.apply(change) }
     const item = (label: string, name: IconName, onSelect: () => void, disabled = false, extra: Record<string, unknown> = {}) =>

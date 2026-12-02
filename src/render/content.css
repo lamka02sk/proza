@@ -37,20 +37,19 @@
      the column is the whole container, so wide and full parts look like the others. */
   --c-measure: var(--pz-measure, 100%);
   --c-wide: var(--pz-wide, var(--c-measure));
-  --c-gutter: max(0px, calc((var(--c-wide) - var(--c-measure)) / 2));
   container: pz-content / inline-size;
-  display: grid;
-  grid-template-columns:
-    [full-start] minmax(0, 1fr) [wide-start] minmax(0, var(--c-gutter))
-    [content-start] min(100%, var(--c-measure))
-    [content-end] minmax(0, var(--c-gutter)) [wide-end] minmax(0, 1fr) [full-end];
+  /* Normal flow, not a grid: text flows around a floated picture only among the parts of one flow. */
+  display: flow-root;
   overflow-wrap: break-word;
 }
-.pz-content > * { grid-column: content; }
-.pz-content > .pz-bleed-wide { grid-column: wide; }
-.pz-content > .pz-bleed-full { grid-column: full; }
-
 .pz-content :where(p, h1, h2, h3, h4, h5, h6, figure, blockquote, pre, ul, ol) { margin: 0; }
+/* The column: each part keeps the space beside the measure; wide and full parts take more.
+   Percentages resolve against the content box, which is the width of the page here. */
+.pz-content:not(.pz-canvas) > * { margin-inline: max(0px, (100% - var(--c-measure)) / 2); }
+.pz-content:not(.pz-canvas) > .pz-bleed-wide { margin-inline: max(0px, (100% - var(--c-wide)) / 2); clear: both; }
+.pz-content:not(.pz-canvas) > .pz-bleed-full { margin-inline: 0; clear: both; }
+/* Pictures and lists beside a floated picture keep to the space beside it, rather than run under it. */
+.pz-content > :where(figure, ul, ol, blockquote, hr) { display: flow-root; }
 /* Headings in the canvas are fields (.pz-h), in the output h1 to h6: one rule for both. Fluid with the column. */
 .pz-content :where(h1, h2, h3, h4, .pz-h1, .pz-h2, .pz-h3, .pz-h4) { font-family: var(--c-heading); font-weight: 400; line-height: 1.2; text-wrap: balance; }
 .pz-content :where(h1, .pz-h1) { font-size: clamp(1.625rem, 1.2rem + 2.4cqi, 2rem); }
@@ -148,18 +147,28 @@
   .pz-content .pz-look-panel { border: 1px solid CanvasText; }
 }
 
-/* Media. Every part is as wide as its column at most; a narrower picture sits where `align` says. */
+/* Media. Every part is as wide as its column at most; a narrower picture sits where `align` says.
+   Widths are shares of the column: min(100%, measure) is the column for a part of the page and for one inside a container. */
 .pz-content :where(.pz-image, .pz-gallery, .pz-video, .pz-audio, .pz-embed) { max-inline-size: 100%; }
 .pz-content :where(.pz-image, .pz-gallery, .pz-video, .pz-audio, .pz-embed) > figcaption { margin-block-start: 6px; color: var(--c-ink-2); font-size: .882em; }
 .pz-content .pz-image img { display: block; inline-size: 100%; block-size: auto; border-radius: var(--c-radius); }
-.pz-content .pz-width-s { inline-size: 45%; }
-.pz-content .pz-width-m { inline-size: 72%; }
-.pz-content .pz-width-l { inline-size: 100%; }
+.pz-content .pz-width-s { inline-size: calc(min(100%, var(--c-measure)) * .45); }
+.pz-content .pz-width-m { inline-size: calc(min(100%, var(--c-measure)) * .72); }
+.pz-content .pz-width-l { inline-size: min(100%, var(--c-measure)); }
 .pz-content .pz-align-center { margin-inline: auto; }
 .pz-content .pz-align-end { margin-inline-start: auto; }
-/* In a narrow column a small picture would be a thumbnail: it takes the column. */
+/* A picture the text flows around: at most half the column, with a gap towards the text. The text goes on
+   beside it, headings too. A picture inside a gallery stays in its grid. */
+.pz-content .pz-float-start { float: inline-start; max-inline-size: calc(min(100%, var(--c-measure)) / 2); margin-inline-end: 1.25em; margin-block-end: .5em; }
+.pz-content .pz-float-end { float: inline-end; max-inline-size: calc(min(100%, var(--c-measure)) / 2); margin-inline-start: 1.25em; margin-block-end: .5em; }
+.pz-content img:is(.pz-float-start, .pz-float-end) { block-size: auto; margin-block-start: .25em; }
+.pz-content .pz-gallery .pz-float-start, .pz-content .pz-gallery .pz-float-end { float: none; max-inline-size: none; margin: 0; }
+/* In a narrow column a small picture would be a thumbnail, and text beside a picture a few words wide:
+   the picture takes the column, on a line of its own. */
 @container pz-content (max-width: 480px) {
   .pz-content .pz-width-s, .pz-content .pz-width-m { inline-size: 100%; }
+  .pz-content :is(.pz-float-start, .pz-float-end) { float: none; max-inline-size: 100%; margin-inline: 0; }
+  .pz-content img:is(.pz-float-start, .pz-float-end) { display: block; }
 }
 
 .pz-content .pz-gallery-grid { display: grid; grid-template-columns: repeat(var(--c-cols, 3), minmax(0, 1fr)); gap: 8px; }

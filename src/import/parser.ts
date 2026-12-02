@@ -388,7 +388,7 @@ export class BlockParser {
     const elDir = el.getAttribute('dir')
     const exactDir = st.exact || st.legacy !== null
     if (exactDir ? elDir === 'rtl' || elDir === 'ltr' : dir === 'rtl') out.dir = exactDir ? elDir : 'rtl'
-    for (const [key, prefix] of [['align', 'pz-align-'], ['size', 'pz-size-'], ['color', 'pz-color-'], ['bleed', 'pz-bleed-'], ['variant', 'pz-style-']] as const) {
+    for (const [key, prefix] of [['align', 'pz-align-'], ['size', 'pz-size-'], ['color', 'pz-color-'], ['bleed', 'pz-bleed-'], ['variant', 'pz-style-'], ['float', 'pz-float-']] as const) {
       const v = cls(prefix)
       if (v) out[key] = v
     }
@@ -491,8 +491,8 @@ export class BlockParser {
     return safe
   }
 
-  #imageLayout(img: Element, scope: Scope): { width?: 's' | 'm' | 'l'; align?: 'start' | 'center' | 'end' } {
-    const out: { width?: 's' | 'm' | 'l'; align?: 'start' | 'center' | 'end' } = {}
+  #imageLayout(img: Element, scope: Scope): { width?: 's' | 'm' | 'l'; align?: 'start' | 'center' | 'end'; float?: 'start' | 'end' } {
+    const out: { width?: 's' | 'm' | 'l'; align?: 'start' | 'center' | 'end'; float?: 'start' | 'end' } = {}
     // Legacy HTML keeps the picture's own size and float in its style.
     if (this.#st.legacy) return out
     const style = parseStyle(img.getAttribute('style'))
@@ -503,8 +503,9 @@ export class BlockParser {
     const wrapStyle = holder !== img ? parseStyle(holder.getAttribute('style')) : new Map<string, string>()
     const float = (style.get('float') ?? wrapStyle.get('float') ?? img.getAttribute('align') ?? '').toLowerCase()
     const classes = [...img.classList, ...(holder !== img ? holder.classList : [])].join(' ')
-    if (float === 'left' || /\balign-?left\b|\bimage-left\b|\bfloat-?left\b/.test(classes)) out.align = scope.dir === 'rtl' ? 'end' : 'start'
-    else if (float === 'right' || /\balign-?right\b|\bimage-right\b|\bfloat-?right\b/.test(classes)) out.align = scope.dir === 'rtl' ? 'start' : 'end'
+    // The source floats it: the text flows around it there, and here.
+    if (float === 'left' || /\balign-?left\b|\bimage-left\b|\bfloat-?left\b/.test(classes)) out.float = scope.dir === 'rtl' ? 'end' : 'start'
+    else if (float === 'right' || /\balign-?right\b|\bimage-right\b|\bfloat-?right\b/.test(classes)) out.float = scope.dir === 'rtl' ? 'start' : 'end'
     else if (float === 'center' || float === 'middle' || /\balign-?center\b|\bcenter\b/.test(classes)
       || (style.get('margin-left') === 'auto' && style.get('margin-right') === 'auto') || /^(?:\S+\s+)?auto\b/.test(style.get('margin') ?? '')
       || scope.textAlign === 'center') out.align = 'center'

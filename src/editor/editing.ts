@@ -153,6 +153,11 @@ export interface BlockEditing {
    * other parts. The options name the path from it to the caret, so each level stays reachable.
    */
   readonly frame?: boolean
+  /**
+   * Sits beside its siblings along the line, not above and below them (a column): Move up and
+   * Move down are named Move left and Move right, by the text direction.
+   */
+  readonly sideBySide?: boolean
   /** Enter in the empty main text, before the default (a list item outdents). Null falls through. */
   enterEmpty?(ctx: StructureContext, id: string): Change | null
   /** Backspace at the start of the main text, before the default (a list item outdents). Null falls through. */

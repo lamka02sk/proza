@@ -68,6 +68,7 @@ interface BlockEditing {
     readonly fixed?: boolean;
     tidy?(tree: Tree, id: string): readonly Operation[] | null;
     readonly frame?: boolean;
+    readonly sideBySide?: boolean;
     enterEmpty?(ctx: StructureContext, id: string): Change | null;
     backspaceAtStart?(ctx: StructureContext, id: string): Change | null;
     indent?(ctx: StructureContext, id: string): Change | null;
@@ -228,6 +229,7 @@ interface CreateEditorOptions {
     readonly height?: string;
     readonly a11y?: {
         readonly onSave?: 'warn' | 'block';
+        readonly inline?: boolean;
     };
     readonly hooks?: EditorHooks;
     readonly contentLanguage?: string;
@@ -404,6 +406,7 @@ type FormatAttrRule = {
     readonly kind: 'enum';
     readonly values: readonly string[];
     readonly required?: boolean;
+    readonly prefix?: string;
 } | {
     readonly kind: 'style';
     readonly required?: boolean;
@@ -431,6 +434,8 @@ interface FormatTarget {
     activeMarks(): Mark[];
     formatAt(type: string): Mark | null;
     toggleFormat(mark: Mark): void;
+    setFormat(mark: Mark): void;
+    removeFormat(type: string): void;
     setLink(href: string | null, options?: {
         newWindow?: boolean;
     }): void;
@@ -541,6 +546,7 @@ interface ParseContext {
     imageLayout(img: Element): {
         readonly width?: 's' | 'm' | 'l';
         readonly align?: 'start' | 'center' | 'end';
+        readonly float?: 'start' | 'end';
     };
     blockish(node: Node): boolean;
     takeNext(el: Element, selector: string): Element | null;
@@ -795,6 +801,8 @@ interface UiStrings {
     };
     readonly moveUp: string;
     readonly moveDown: string;
+    readonly moveLeft: string;
+    readonly moveRight: string;
     readonly duplicate: string;
     readonly remove: string;
     readonly formatBar: string;
@@ -811,6 +819,13 @@ interface UiStrings {
     readonly removeLink: string;
     readonly cancel: string;
     readonly linkInvalid: string;
+    readonly applyFormat: string;
+    readonly abbrLabel: string;
+    readonly abbrPlaceholder: string;
+    readonly langLabel: string;
+    readonly langPlaceholder: string;
+    readonly langSuggestions: string;
+    readonly langInvalid: string;
     readonly linkSuggestions: string;
     readonly linkSearchPlaceholder: string;
     readonly linkSearching: string;
@@ -853,6 +868,15 @@ interface UiStrings {
         readonly wide: string;
         readonly full: string;
     };
+    readonly wrap: string;
+    readonly wrapNames: {
+        readonly none: string;
+        readonly left: string;
+        readonly right: string;
+    };
+    readonly pictureInText: string;
+    readonly toPicturePart: string;
+    readonly pictureRemoved: string;
     readonly bleedHint: string;
     readonly optionsPath: string;
     readonly table: {
@@ -900,6 +924,11 @@ interface UiStrings {
         };
         readonly meaningHint: string;
         readonly ungroup: string;
+        readonly tools: (name: string) => string;
+        readonly selectWhole: string;
+        readonly addColumn: string;
+        readonly addColumnLimit: string;
+        readonly columnsApart: string;
         readonly detailsBody: string;
         readonly openOnLoad: string;
         readonly openOnLoadHint: string;
@@ -1410,6 +1439,7 @@ interface Supports {
     readonly size?: boolean;
     readonly color?: boolean;
     readonly bleed?: boolean;
+    readonly float?: boolean;
 }
 interface Token {
     readonly type: TokenType;
@@ -1664,6 +1694,7 @@ interface BlockEditing {
     readonly fixed?: boolean;
     tidy?(tree: Tree, id: string): readonly Operation[] | null;
     readonly frame?: boolean;
+    readonly sideBySide?: boolean;
     enterEmpty?(ctx: StructureContext, id: string): Change | null;
     backspaceAtStart?(ctx: StructureContext, id: string): Change | null;
     indent?(ctx: StructureContext, id: string): Change | null;
@@ -1728,8 +1759,12 @@ interface Strings {
     readonly acrossLabel: string;
     pasted(count: number): string;
     moved(position: number, total: number): string;
+    movedOut(container: string): string;
+    movedInto(container: string): string;
     changedTo(name: string): string;
     readonly ungrouped: string;
+    readonly columnAdded: string;
+    readonly columnsApart: string;
     readonly transformNames: Readonly<Record<string, string>>;
     transformed(name: string): string;
     level(level: number): string;
@@ -2331,6 +2366,8 @@ interface UiStrings {
     };
     readonly moveUp: string;
     readonly moveDown: string;
+    readonly moveLeft: string;
+    readonly moveRight: string;
     readonly duplicate: string;
     readonly remove: string;
     readonly formatBar: string;
@@ -2347,6 +2384,13 @@ interface UiStrings {
     readonly removeLink: string;
     readonly cancel: string;
     readonly linkInvalid: string;
+    readonly applyFormat: string;
+    readonly abbrLabel: string;
+    readonly abbrPlaceholder: string;
+    readonly langLabel: string;
+    readonly langPlaceholder: string;
+    readonly langSuggestions: string;
+    readonly langInvalid: string;
     readonly linkSuggestions: string;
     readonly linkSearchPlaceholder: string;
     readonly linkSearching: string;
@@ -2389,6 +2433,15 @@ interface UiStrings {
         readonly wide: string;
         readonly full: string;
     };
+    readonly wrap: string;
+    readonly wrapNames: {
+        readonly none: string;
+        readonly left: string;
+        readonly right: string;
+    };
+    readonly pictureInText: string;
+    readonly toPicturePart: string;
+    readonly pictureRemoved: string;
     readonly bleedHint: string;
     readonly optionsPath: string;
     readonly table: {
@@ -2436,6 +2489,11 @@ interface UiStrings {
         };
         readonly meaningHint: string;
         readonly ungroup: string;
+        readonly tools: (name: string) => string;
+        readonly selectWhole: string;
+        readonly addColumn: string;
+        readonly addColumnLimit: string;
+        readonly columnsApart: string;
         readonly detailsBody: string;
         readonly openOnLoad: string;
         readonly openOnLoadHint: string;
@@ -2811,6 +2869,7 @@ interface Supports {
     readonly size?: boolean;
     readonly color?: boolean;
     readonly bleed?: boolean;
+    readonly float?: boolean;
 }
 // render/html.d.ts
 type AttrValue = string | number | boolean | null | undefined;

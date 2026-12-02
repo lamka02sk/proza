@@ -56,7 +56,7 @@ Three ways, all of which submit with the form, reset with it, and take `required
 </script>
 ```
 
-Attributes: `name`, `required`, `readonly`, `disabled`, `preset`, `locale`, `label`, `color-scheme`, `toolbar`, `output`, `content-source`, `height`, `draft`, `a11y-on-save`. Content comes from a child `<script type="application/json">` or a child `<template>` with HTML.
+Attributes: `name`, `required`, `readonly`, `disabled`, `preset`, `locale`, `label`, `color-scheme`, `toolbar`, `output`, `content-source`, `height`, `draft`, `a11y-on-save`, `a11y-inline`. Content comes from a child `<script type="application/json">` or a child `<template>` with HTML.
 
 ```vue
 <!-- 3. Vue. The model is the stored JSON. -->
@@ -94,6 +94,7 @@ Everything `createEditor` takes. Only `target` is required.
 | `links` | none | Search for pages to link to: `(query, { signal }) => Promise<{ title, url, kind }[]>`. |
 | `hooks` | none | `blocksChange`, `upload`, `requestAttachment`. See below. |
 | `a11y.onSave` | `warn` | `block`: no save or form submit while the checker finds errors. |
+| `a11y.inline` | `false` | Mark the checker's problems in the text while writing: highlighted words, an outline around a part whose problem has no words, and a badge with the number of problems beside each part, which opens the check there. |
 | `plugins`, `blocks`, `commands` | none | Extensions. See [plugins](plugins.md) and [block types](blocks.md). |
 | `keys` | | Shortcut overrides by command name; `null` switches a command's keys off. |
 | `readOnly` | `false` | Read, select and copy only. `editor.setReadOnly()` switches it later. |

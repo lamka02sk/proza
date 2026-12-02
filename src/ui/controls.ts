@@ -103,3 +103,79 @@ export function checkbox(label: string, checked: boolean, onChange: (v: boolean)
     hint ? h('span', { class: 'check-text' }, [label, h('span', { class: 'hint', id: hintId || undefined }, hint)]) : label,
   ])
 }
+
+/** Columns of a swatch grid; `grid-template-columns` of `.sws` and `.sw-grid` in editor.css match. */
+export const SWATCH_COLUMNS = 8
+/** A text-colour menu with more colours than this shows them as a grid with the name below, not as a list of names. */
+export const SWATCH_LIST_MAX = 8
+
+/** The tile an arrow, Home or End key moves to in a grid of `n` tiles; null for any other key. */
+export function gridStep(key: string, i: number, n: number, rtl: boolean): number | null {
+  const next = key === 'ArrowRight' ? i + (rtl ? -1 : 1) : key === 'ArrowLeft' ? i + (rtl ? 1 : -1)
+    : key === 'ArrowDown' ? i + SWATCH_COLUMNS : key === 'ArrowUp' ? i - SWATCH_COLUMNS
+      : key === 'Home' ? 0 : key === 'End' ? n - 1 : null
+  return next === null ? null : Math.max(0, Math.min(n - 1, next))
+}
+
+export interface SwatchOption {
+  /** `''` is the default colour. */
+  readonly value: string
+  readonly label: string
+  /** The class that paints the swatch, the same one the text gets. */
+  readonly cls: string
+}
+
+/**
+ * Colour presets as a grid of swatches: one tab stop, arrows move between
+ * them, Enter or Space picks. The name of the swatch under the pointer or
+ * the focus (else the chosen one) shows beside the label, as swatches have
+ * no text of their own.
+ */
+export const Swatches = defineComponent({
+  name: 'ProzaSwatches',
+  props: {
+    label: { type: String, required: true },
+    options: { type: Array as PropType<readonly SwatchOption[]>, required: true },
+    value: { type: String, required: true },
+    rtl: { type: Boolean, default: false },
+  },
+  emits: { pick: (v: string) => typeof v === 'string' },
+  setup(props, { emit }) {
+    const id = useId()
+    const grid = ref<HTMLElement>()
+    const focused = ref<number | null>(null)
+    const pointed = ref<number | null>(null)
+    const onKeydown = (e: KeyboardEvent): void => {
+      const tiles = grid.value?.querySelectorAll<HTMLElement>('.sw')
+      const from = focused.value
+      if (!tiles || from === null) return
+      const to = gridStep(e.key, from, tiles.length, props.rtl)
+      if (to === null) return
+      e.preventDefault()
+      tiles[to]?.focus()
+    }
+    return () => {
+      const chosen = Math.max(0, props.options.findIndex((o) => o.value === props.value))
+      const stop = focused.value ?? chosen
+      const shown = props.options[pointed.value ?? focused.value ?? chosen]
+      return h('div', { class: 'row row-col' }, [
+        h('div', { class: 'sw-head' }, [
+          h('span', { class: 'lab', id: `${id}-lab` }, props.label),
+          // The buttons carry their names; this repeats them for the eye only.
+          h('span', { class: 'sw-name', 'aria-hidden': 'true' }, shown?.label ?? ''),
+        ]),
+        h('div', {
+          ref: grid, class: 'sws', role: 'group', 'aria-labelledby': `${id}-lab`, onKeydown,
+          onFocusout: (e: FocusEvent) => { if (!grid.value?.contains(e.relatedTarget as Node | null)) focused.value = null },
+          onPointerleave: () => { pointed.value = null },
+        }, props.options.map((o, i) => h('button', {
+          type: 'button', class: ['sw', o.cls, o.value === props.value && 'is-on'], 'aria-label': o.label, title: o.label,
+          'aria-pressed': o.value === props.value ? 'true' : 'false', tabindex: i === stop ? 0 : -1,
+          onFocus: () => { focused.value = i },
+          onPointerenter: () => { pointed.value = i },
+          onClick: () => { emit('pick', o.value) },
+        }))),
+      ])
+    }
+  },
+})

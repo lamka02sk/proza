@@ -44,7 +44,8 @@ export type FormatAttrRule =
   | { readonly kind: 'lang'; readonly required?: boolean }
   /** Positive integer, such as an image dimension in CSS pixels. */
   | { readonly kind: 'size'; readonly required?: boolean }
-  | { readonly kind: 'enum'; readonly values: readonly string[]; readonly required?: boolean }
+  /** One of `values`; with `prefix`, rendered as the class `<prefix><value>` instead of an attribute (no inline styles). */
+  | { readonly kind: 'enum'; readonly values: readonly string[]; readonly required?: boolean; readonly prefix?: string }
   /** Inline CSS declarations with safe values (legacy HTML), rendered as `style`; the host's policy narrows them on output. */
   | { readonly kind: 'style'; readonly required?: boolean }
   /** Class names (legacy HTML), added to the element's classes; the host's policy narrows them on output. */
@@ -119,7 +120,11 @@ export const defaultFormats: FormatRegistry = new Map([
   spec({ type: 'kbd', tag: 'kbd', priority: 51, inclusive: false }),
   spec({
     type: 'image', tag: 'img', priority: 90, inclusive: false, object: true,
-    attrs: { src: { kind: 'url', required: true }, alt: { kind: 'text', required: true }, width: { kind: 'size' }, height: { kind: 'size' } },
+    attrs: {
+      src: { kind: 'url', required: true }, alt: { kind: 'text', required: true }, width: { kind: 'size' }, height: { kind: 'size' },
+      // The text flows around it at the start or end of the line (content.css).
+      float: { kind: 'enum', values: ['start', 'end'], prefix: 'pz-float-' },
+    },
   }),
   spec({ type: 'footnote', tag: 'sup', priority: 91, inclusive: false, object: true, ownLink: true, className: 'pz-fn', attrs: { note: { kind: 'text', required: true } } }),
 ])
@@ -205,6 +210,7 @@ export function formatAttrs(spec: FormatSpec, range: FormatRange): Record<string
     const v = range.attrs?.[name]
     if (v === undefined || checkFormatAttr(rule, v) === null) continue
     if (rule.kind === 'preset') classes.push(`pz-${spec.type}-${v}`)
+    else if (rule.kind === 'enum' && rule.prefix !== undefined) classes.push(rule.prefix + v)
     else if (rule.kind === 'classes') classes.push(v)
     else attrs[name] = v
   }

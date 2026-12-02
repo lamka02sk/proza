@@ -54,6 +54,14 @@ describe('images and media', () => {
   it('inline pictures with a file name as description', () => {
     expect(rules([p('a￼', [{ type: 'image', start: 1, end: 2, attrs: { src: 'https://x.test/p.png', alt: 'p.png' } }])])).toEqual(['alt-filename'])
   })
+
+  it('inline pictures without a description: empty is missing, as there is no decorative choice', () => {
+    const inline = (alt: string): Raw => p('a ￼', [{ type: 'image', start: 2, end: 3, attrs: { src: 'https://x.test/p.png', alt } }])
+    const tree = treeOf([inline('')])
+    expect(run(tree)).toMatchObject([{ rule: 'alt-missing-inline', severity: 'error', attr: 'content', start: 2, end: 3 }])
+    expect(rules([inline('  ')])).toEqual(['alt-missing-inline'])
+    expect(rules([inline('Map of the village')])).toEqual([])
+  })
 })
 
 describe('structure', () => {

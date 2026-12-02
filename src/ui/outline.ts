@@ -13,6 +13,7 @@ import { childrenOf, parentOf } from '../model/tree'
 import { matchesKeys } from '../richtext/keys'
 import { useUi, track } from './context'
 import { icon } from './icons'
+import { moveNames } from './options'
 
 interface Row { id: string; level: number; size: number; pos: number; parent: string | null; hasKids: boolean }
 
@@ -192,9 +193,10 @@ export const Outline = defineComponent({
         ])
       }
       const focused = focus !== null && focus !== START ? list.find((r) => r.id === focus) : undefined
-      const actions = focused && moving.value === null ? h('div', { class: 'tree-actions', role: 'group', 'aria-label': t.rowActions(editor.labelFor(editor.tree.nodes.get(focused.id)!)) }, [
-        h('button', { type: 'button', class: 'btn btn-s', disabled: focused.pos === 1, onClick: () => { move(focused.id, -1) } }, [icon('up'), t.moveUp]),
-        h('button', { type: 'button', class: 'btn btn-s', disabled: focused.pos === focused.size, onClick: () => { move(focused.id, 1) } }, [icon('down'), t.moveDown]),
+      const names = focused ? moveNames(ui, focused.id) : null
+      const actions = focused && names && moving.value === null ? h('div', { class: 'tree-actions', role: 'group', 'aria-label': t.rowActions(editor.labelFor(editor.tree.nodes.get(focused.id)!)) }, [
+        h('button', { type: 'button', class: 'btn btn-s', disabled: moveBlocks(editor.context(), [focused.id], -1, editor.selection) === null, onClick: () => { move(focused.id, -1) } }, [icon(names[0].icon), names[0].label]),
+        h('button', { type: 'button', class: 'btn btn-s', disabled: moveBlocks(editor.context(), [focused.id], 1, editor.selection) === null, onClick: () => { move(focused.id, 1) } }, [icon(names[1].icon), names[1].label]),
         h('button', { type: 'button', class: 'btn btn-s', onClick: () => { startMove(focused.id) } }, [icon('move'), t.moveTo]),
         h('button', { type: 'button', class: 'btn btn-s btn-icon', 'aria-label': t.duplicate, title: t.duplicate, onClick: () => { duplicate(focused.id) } }, icon('copy')),
         h('button', { type: 'button', class: 'btn btn-s btn-icon', 'aria-label': t.remove, title: t.remove, onClick: () => { remove(focused.id) } }, icon('trash')),

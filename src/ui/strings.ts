@@ -87,6 +87,9 @@ export interface UiStrings {
   readonly colorNames: { readonly grey: string; readonly orange: string; readonly blue: string }
   readonly moveUp: string
   readonly moveDown: string
+  /** Move up and Move down of a part that sits beside its siblings (a column), by the text direction. */
+  readonly moveLeft: string
+  readonly moveRight: string
   readonly duplicate: string
   readonly remove: string
 
@@ -105,6 +108,14 @@ export interface UiStrings {
   readonly removeLink: string
   readonly cancel: string
   readonly linkInvalid: string
+  readonly applyFormat: string
+  /** Abbreviation and Language (More formatting) open a field in the bar, as Link does. */
+  readonly abbrLabel: string
+  readonly abbrPlaceholder: string
+  readonly langLabel: string
+  readonly langPlaceholder: string
+  readonly langSuggestions: string
+  readonly langInvalid: string
   /** The link field searches pages (the host's `links`) and the parts with an anchor. */
   readonly linkSuggestions: string
   readonly linkSearchPlaceholder: string
@@ -147,6 +158,13 @@ export interface UiStrings {
   /** Rows of the part options for a part wider than the column. */
   readonly bleed: string
   readonly bleedNames: { readonly none: string; readonly wide: string; readonly full: string }
+  /** A picture the text flows around: none, or at the left or right of the column (start and end swap in right-to-left text). */
+  readonly wrap: string
+  readonly wrapNames: { readonly none: string; readonly left: string; readonly right: string }
+  /** A picture inside text (picture.ts): the panel's name and More formatting's item, Make it a picture part, Remove's message. */
+  readonly pictureInText: string
+  readonly toPicturePart: string
+  readonly pictureRemoved: string
   readonly bleedHint: string
   /** The path from a framing part (columns) to the part the options act on. */
   readonly optionsPath: string
@@ -187,6 +205,14 @@ export interface UiStrings {
     readonly meanings: { readonly div: string; readonly section: string; readonly aside: string }
     readonly meaningHint: string
     readonly ungroup: string
+    /** Name of a container's bar (Columns, Group). */
+    readonly tools: (name: string) => string
+    /** Description of the container's name in its bar: the button selects the container whole. */
+    readonly selectWhole: string
+    readonly addColumn: string
+    /** Why Add column is off. */
+    readonly addColumnLimit: string
+    readonly columnsApart: string
     readonly detailsBody: string
     readonly openOnLoad: string
     readonly openOnLoadHint: string

@@ -19,6 +19,17 @@ describe('legacy output', () => {
     expect(render(d, coreRegistry, { formats })).toBe('<p class="pz-text-end pz-size-l pz-color-blue">A</p>')
   })
 
+  it('a picture the text flows around: a class in standard output, physical float styles in legacy output', () => {
+    const part = () => doc({ type: 'core/image', attrs: { src: '/a.jpg', alt: 'A', float: 'start' } })
+    expect(render(part(), coreRegistry, { formats })).toContain('<figure class="pz-image pz-width-l pz-float-start">')
+    expect(out(part())).toContain('<figure style="float: left; max-width: 50%; margin: 0 1.25em .5em 0">')
+    const inline = (float: string, dir = '') => doc({ type: 'core/paragraph', attrs: { dir, content: rich('a\uFFFC', [{ type: 'image', start: 1, end: 2, attrs: { src: '/i.png', alt: 'I', float } }]) } })
+    expect(render(inline('end'), coreRegistry, { formats })).toBe('<p>a<img class="pz-float-end" src="/i.png" alt="I"></p>')
+    expect(out(inline('end'))).toBe('<p>a<img src="/i.png" alt="I" style="float: right; max-width: 50%; height: auto; margin: .25em 0 .5em 1.25em"></p>')
+    // The start of a right-to-left line is its right.
+    expect(out(inline('start', 'rtl'))).toBe('<p dir="rtl">a<img src="/i.png" alt="I" style="float: right; max-width: 50%; height: auto; margin: .25em 0 .5em 1.25em"></p>')
+  })
+
   it('end is left in right-to-left text', () => {
     expect(out(doc({ type: 'core/paragraph', attrs: { content: rich('A'), textAlign: 'end', dir: 'rtl' } }))).toBe('<p dir="rtl" style="text-align: left">A</p>')
   })

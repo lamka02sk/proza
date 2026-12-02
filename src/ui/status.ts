@@ -6,7 +6,7 @@
  * them from the editor's live regions; the visible copy is hidden from them,
  * so nothing is spoken twice.
  */
-import { computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { type Component, computed, defineComponent, h, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type PropType } from 'vue'
 import type { ImportEvent } from '../editor/editor'
 import {
   DropdownMenuContent, DropdownMenuItemIndicator, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuRoot, DropdownMenuTrigger,
@@ -19,12 +19,14 @@ import { displayKeys } from '../richtext/keys'
 import { DEVICES, useUi, track } from './context'
 import { type IconName, icon } from './icons'
 import { Outline } from './outline'
-import { CheckPanel, useFindings } from './checker'
+import type { Findings } from './findings'
 import { MoreMenu } from './tools'
 
 export const StatusLine = defineComponent({
   name: 'ProzaStatusLine',
-  setup() {
+  /** The checker's problems, counted on the button; the marks in the text share them. */
+  props: { checks: { type: Object as PropType<Findings>, required: true } },
+  setup(props) {
     const ui = useUi()
     const { editor, t } = ui
     const message = ref<{ text: string; undoable: boolean; details: boolean; problems: boolean } | null>(null)
@@ -50,9 +52,11 @@ export const StatusLine = defineComponent({
     const offImport = editor.on('import', onImport)
     // HTML content converted before the interface mounted.
     onMounted(() => { if (editor.lastImport?.origin === 'load') onImport(editor.lastImport) })
-    // The checker's problems, counted on the button.
-    const checks = useFindings(editor)
-    onBeforeUnmount(() => { off(); offImport(); clearTimeout(timer); checks.stop() })
+    const checks = props.checks
+    // The check panel loads the first time it opens (from its button, a mark, Alt+Shift+A or a refused save).
+    const panel = shallowRef<Component>()
+    watch(ui.checkOpen, (open) => { if (open && !panel.value) void import('./checker').then((m) => { panel.value = m.CheckPanel }) }, { immediate: true })
+    onBeforeUnmount(() => { off(); offImport(); clearTimeout(timer) })
     let goingTo = false
 
     const canUndo = computed(() => { track(editor.revision.value); return editor.history.done.length > 0 })
@@ -121,7 +125,7 @@ export const StatusLine = defineComponent({
                 class: 'pop pop-outline', side: 'top', align: 'end', sideOffset: 6, collisionPadding: 8, dir: t.dir,
                 // Going to a problem leaves the focus in the canvas; closing otherwise returns it to the button.
                 onCloseAutoFocus: (e: Event) => { if (goingTo) { e.preventDefault(); goingTo = false } },
-              }, () => h(CheckPanel, { findings: checks.findings, refresh: checks.refresh, onGo: () => { goingTo = true; ui.checkOpen.value = false } })),
+              }, () => panel.value ? h(panel.value, { findings: checks.findings, refresh: checks.refresh, onGo: () => { goingTo = true; ui.checkOpen.value = false } }) : null),
             ]
           }),
           // Device preview (`preview`): the canvas at a device's width, the content answering it.

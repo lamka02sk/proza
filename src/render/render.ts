@@ -255,7 +255,7 @@ export function renderBlocks(blocks: readonly Block[], registry: RenderRegistry,
  * markup reads back without them (a quote, code, a checklist, a table, a picture, footnotes).
  * Classes of parts that have no plain HTML of their own (columns, buttons, galleries, players) stay.
  */
-const DROPPED_CLASS = /^pz-(?:(?:text|align|size|bleed|width|tok)-|(?:quote|code|checklist|table|table-stack|image|fn|footnotes)$)/
+const DROPPED_CLASS = /^pz-(?:(?:text|align|size|bleed|width|tok|float)-|(?:quote|code|checklist|table|table-stack|image|fn|footnotes)$)/
 
 const profiles = new WeakMap<LegacyRules, OutputProfile>()
 
@@ -374,7 +374,7 @@ function renderBlock(block: Block, ancestors: readonly Block[], share: Share, en
     ancestors,
     share,
     measure: env.measure,
-    richText: (value, opts) => richText(value, env.formats, opts?.preformatted ?? false, env.notes, env.legacy),
+    richText: (value, opts) => richText(value, env.formats, opts?.preformatted ?? false, env.notes, env.legacy, env.legacy !== null && rtl(block, ancestors)),
     children: () => fragment((block.children ?? []).map((c, i) => {
       const own = def.childShare?.(typed, i, parent) ?? WHOLE
       return renderBlock(c, inside, { wide: share.wide * own.wide, narrow: share.narrow * own.narrow }, env)
@@ -403,7 +403,7 @@ function renderBlock(block: Block, ancestors: readonly Block[], share: Share, en
 /** The classes a block's supports give it. The canvas shows the same ones, so editing matches the page. */
 export function supportClasses(attrs: Readonly<Record<string, unknown>>, topLevel: boolean): string[] {
   const out: string[] = []
-  for (const [attr, prefix] of [['textAlign', 'pz-text-'], ['align', 'pz-align-'], ['size', 'pz-size-'], ['color', 'pz-color-'], ['bleed', 'pz-bleed-'], ['variant', 'pz-style-']] as const) {
+  for (const [attr, prefix] of [['textAlign', 'pz-text-'], ['align', 'pz-align-'], ['size', 'pz-size-'], ['color', 'pz-color-'], ['bleed', 'pz-bleed-'], ['variant', 'pz-style-'], ['float', 'pz-float-']] as const) {
     const v = attrs[attr]
     // Only a part of the page itself can be wider than the column it would sit in.
     if (typeof v === 'string' && v !== '' && (attr !== 'bleed' || topLevel)) out.push(prefix + v)
@@ -439,6 +439,16 @@ function rtl(block: Block, ancestors: readonly Block[]): boolean {
   return false
 }
 
+/**
+ * A picture the text flows around, as inline styles (content.css says the same with `pz-float-*`):
+ * physical sides, which every browser reading the stored HTML knows.
+ */
+export function floatStyle(side: 'start' | 'end', rtl: boolean, inline = false): string[] {
+  const left = (side === 'start') !== rtl
+  const gap = inline ? '.25em' : '0'
+  return [`float: ${left ? 'left' : 'right'}`, 'max-width: 50%', ...(inline ? ['height: auto'] : []), `margin: ${gap} ${left ? '1.25em .5em 0' : '0 .5em 1.25em'}`]
+}
+
 const SIZE_STYLE: Readonly<Record<string, string>> = { s: 'font-size: .882em', l: 'font-size: 1.176em; line-height: 1.45' }
 
 /**
@@ -454,7 +464,8 @@ function legacyLook(block: Block, ancestors: readonly Block[], legacy: LegacyRul
   if (a.textAlign === 'center' || a.textAlign === 'justify') style.push(`text-align: ${a.textAlign}`)
   else if (a.textAlign === 'end') style.push(`text-align: ${right}`)
   else if (a.textAlign === 'start') style.push(`text-align: ${right === 'right' ? 'left' : 'right'}`)
-  if (a.align === 'center') style.push('margin-inline: auto')
+  if (a.float === 'start' || a.float === 'end') style.push(...floatStyle(a.float, right === 'left'))
+  else if (a.align === 'center') style.push('margin-inline: auto')
   else if (a.align === 'end') style.push('margin-inline-start: auto')
   if (typeof a.size === 'string' && SIZE_STYLE[a.size]) style.push(SIZE_STYLE[a.size]!)
   if (typeof a.color === 'string' && a.color !== '') {
@@ -488,15 +499,15 @@ function code(text: string, language: string, env: Env): Html {
  * Rich text as inline HTML. Footnote references are numbered by `notes`; pass
  * the document's collector, or get a local numbering from 1.
  */
-export function richText(value: RichTextValue, formats: FormatRegistry = defaultFormats, preformatted = false, notes: Footnotes = new Footnotes(), legacy: LegacyRules | null = null): Html {
-  const out: Child[] = nodes(toTree(value, formats), formats, preformatted, notes, legacy)
+export function richText(value: RichTextValue, formats: FormatRegistry = defaultFormats, preformatted = false, notes: Footnotes = new Footnotes(), legacy: LegacyRules | null = null, rtl = false): Html {
+  const out: Child[] = nodes(toTree(value, formats), formats, preformatted, notes, legacy, rtl)
   // A trailing line break needs a second <br> to show its empty line, as in the field.
   if (!preformatted && value.text.endsWith('\n')) out.push(h('br'))
   return fragment(out)
 }
 
-function nodes(list: readonly RichNode[], formats: FormatRegistry, pre: boolean, notes: Footnotes, legacy: LegacyRules | null): Child[] {
-  return list.map((n) => ('text' in n ? text(n.text, pre) : element(n.format, () => nodes(n.children, formats, pre, notes, legacy), formats, notes, legacy)))
+function nodes(list: readonly RichNode[], formats: FormatRegistry, pre: boolean, notes: Footnotes, legacy: LegacyRules | null, rtl: boolean): Child[] {
+  return list.map((n) => ('text' in n ? text(n.text, pre) : element(n.format, () => nodes(n.children, formats, pre, notes, legacy, rtl), formats, notes, legacy, rtl)))
 }
 
 function text(s: string, pre: boolean): Child {
@@ -504,12 +515,12 @@ function text(s: string, pre: boolean): Child {
   return s.split('\n').flatMap((line, i) => (i === 0 ? [line] : [h('br'), line]))
 }
 
-function element(range: FormatRange, children: () => Child[], formats: FormatRegistry, notes: Footnotes, legacy: LegacyRules | null): Html {
+function element(range: FormatRange, children: () => Child[], formats: FormatRegistry, notes: Footnotes, legacy: LegacyRules | null, rtl: boolean): Html {
   const spec = formats.get(range.type)
   // A format whose element only legacy output may contain renders as an unknown one without the policy.
   if (!spec || !allowedTag(spec.tag)) return h('span', { 'data-pz-format': range.type }, spec?.object ? null : children())
   if (spec.type === 'footnote') return notes.reference(range.attrs?.note ?? '')
-  const given = legacy ? legacyFormatAttrs(spec, range, legacy) : formatAttrs(spec, range)
+  const given = legacy ? legacyFormatAttrs(spec, range, legacy, rtl) : formatAttrs(spec, range)
   // Legacy formats rendered without a policy keep only what the standard allow-list has.
   const attrs = Object.fromEntries(Object.entries(given).filter(([name]) => allowedAttr(spec.tag, name)))
   return h(spec.tag, attrs, spec.object ? null : children())
@@ -522,13 +533,14 @@ const PRESET_PROPERTY: Readonly<Record<string, string>> = { color: 'color', high
  * A format's attributes in legacy output: palette presets as inline colours where the palette
  * has one, the host's classes and styles as the policy keeps them.
  */
-function legacyFormatAttrs(spec: FormatSpec, range: FormatRange, legacy: LegacyRules): Record<string, string> {
+function legacyFormatAttrs(spec: FormatSpec, range: FormatRange, legacy: LegacyRules, rtl: boolean): Record<string, string> {
   const attrs = formatAttrs(spec, range)
   const style: string[] = []
   const classes: string[] = []
   for (const c of (attrs.class ?? '').split(' ')) {
     if (c === '') continue
     if (!c.startsWith('pz-')) { if (legacy.className(c)) classes.push(c); continue }
+    if (c === 'pz-float-start' || c === 'pz-float-end') { style.push(...floatStyle(c === 'pz-float-start' ? 'start' : 'end', rtl, true)); continue }
     const prop = PRESET_PROPERTY[spec.type]
     const preset = c.startsWith(`pz-${spec.type}-`) ? c.slice(`pz-${spec.type}-`.length) : null
     const value = prop && preset !== null ? legacy.color(preset) : undefined

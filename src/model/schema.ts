@@ -60,6 +60,8 @@ export interface Supports {
    * the page (`full`), when the host's content.css tokens give the column a measure.
    */
   readonly bleed?: boolean
+  /** `float`: a narrower part (a picture) at the start or end of the column, with the text flowing around it. */
+  readonly float?: boolean
 }
 
 export interface BlockSchema {
@@ -104,6 +106,7 @@ const SUPPORT_ATTRS = {
   size: { size: { type: 'enum', values: ['', 's', 'l'] } },
   color: { color: { type: 'string', pattern: /^[a-z][a-z0-9-]{0,39}$/, maxLength: 40 } },
   bleed: { bleed: { type: 'enum', values: ['', 'wide', 'full'] } },
+  float: { float: { type: 'enum', values: ['', 'start', 'end'] } },
 } as const satisfies Record<keyof Supports, AttrSpecs>
 
 /**

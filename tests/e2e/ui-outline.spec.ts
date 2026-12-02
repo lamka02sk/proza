@@ -97,6 +97,31 @@ test('dragging the stems moves the part, with a drop line', async ({ page }) => 
   await expect(page.getByRole('dialog', { name: /^Options for this part/ })).toBeHidden()
 })
 
+test('the stems stay beside the part when it moves and when the device preview changes the width', async ({ page }) => {
+  await open(page, [para('one', 'a'), para('Two, long enough to take more lines on a phone than across the editor.', 'b'), para('three', 'c')])
+  await caret(page, 'b', 0)
+  const beside = (): Promise<void> => expect.poll(async () => {
+    const s = (await page.locator('.stems').boundingBox())!, r = (await page.locator('[data-block="b"]').boundingBox())!
+    return Math.abs(s.y - r.y) <= 1 && Math.abs(s.height - r.height) <= 1
+  }).toBe(true)
+  await beside()
+  // A moved part glides to its new place; the stems are there from the start.
+  await page.keyboard.press('Escape')
+  await page.keyboard.press(MOVE_DOWN)
+  expect(await outline(page)).toEqual(['paragraph: one', 'paragraph: three', 'paragraph: Two, long enough to take more lines on a phone than across the editor.'])
+  await beside()
+  // The preview eases the space around the page in and out: every part moves, none resizes.
+  const preview = page.getByRole('toolbar', { name: 'Editor tools' }).getByRole('button', { name: 'Device preview' })
+  for (const expand of [false, true]) {
+    if (expand) await page.getByRole('button', { name: /^Expand/ }).click()
+    for (const device of [/^Phone/, /^Editor width/]) {
+      await preview.click()
+      await page.getByRole('menuitemradio', { name: device }).click()
+      await beside()
+    }
+  }
+})
+
 test('parts selected whole from a drag across list items or table paragraphs keep the stems in the part gutter', async ({ page }) => {
   await open(page, [
     list([item('First item', 'i1'), item('Second item', 'i2')], 'bullet', 'l'),

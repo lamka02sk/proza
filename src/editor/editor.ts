@@ -43,7 +43,7 @@ import { type FormatEdit, type RangeSelection, copyAcross, coveredBlocks, delete
 import { type EditorSelection, type TextPoint, NO_SELECTION, blocks as blockSelection, caret, cells as cellSelection, focusBlock, liftToSiblings, selectedBlocks, selectionsEqual } from './selection'
 import type { Strings } from './strings'
 import type { UploadEvent } from './upload'
-import { Draft, canHold, fitValue, insertAfter, mergeBackward, mergeForward, newBlock, pasteBlocks, pasteInline, removeBlocks, splitBlock, stopEdge } from './structure'
+import { Draft, canHold, fitValue, insertAfter, isOpenContainer, mergeBackward, mergeForward, newBlock, pasteBlocks, pasteInline, removeBlocks, splitBlock, stopEdge } from './structure'
 import { CELL, TABLE, type CellDirection, cellIn, cellToward, cellsToCopy, clearCells, enclosing, fillCells, selectedCells, selectionRect, tableGrid } from './table'
 
 export interface EditorOptions {
@@ -191,6 +191,9 @@ export interface FormatTarget {
   activeMarks(): Mark[]
   formatAt(type: string): Mark | null
   toggleFormat(mark: Mark): void
+  /** Apply a format with attributes (a colour, a language, an abbreviation's full form), replacing that type's. */
+  setFormat(mark: Mark): void
+  removeFormat(type: string): void
   setLink(href: string | null, options?: { newWindow?: boolean }): void
   clearFormatting(): void
   selectionRects(): DOMRect[]
@@ -694,6 +697,8 @@ export class Editor implements CommandHost {
       activeMarks: marks,
       formatAt: (type) => marks().find((m) => m.type === type) ?? null,
       toggleFormat: (mark) => { this.formatAcross({ toggle: mark }) },
+      setFormat: (mark) => { this.formatAcross({ set: mark }) },
+      removeFormat: (type) => { this.formatAcross({ remove: type }) },
       setLink: (href, options = {}) => {
         this.formatAcross(href === null ? { remove: 'link' } : { set: { type: 'link', attrs: options.newWindow ? { href, target: '_blank' } : { href } } })
       },
@@ -2103,6 +2108,13 @@ export class Editor implements CommandHost {
       // Some browsers do not focus buttons on click. Activate the block without taking focus from the control.
       if (e.target instanceof Element && e.target.closest(FORM_CONTROL)) { this.#activateBlock(target); return }
       if (e.target instanceof Element && e.target.closest('label, a[href]')) return
+      // A click on an open container's own box (under a short column's text, a group's padding) is meant for what is inside.
+      const inside = isOpenContainer(this.#ctx(), target) ? this.#nearestInside(target, e.clientY) : null
+      if (inside) {
+        e.preventDefault()
+        this.select(inside, 'edit')
+        return
+      }
       // A click on a block without text (a separator) selects it.
       if (this.#hasNoText(target) && this.#tree.children.get(target) === undefined) {
         e.preventDefault()
@@ -2113,6 +2125,25 @@ export class Editor implements CommandHost {
     this.#dragFrom = target
     this.#dragPoint = this.#pointAtXY(e)
     this.#dragAcross = false
+  }
+
+  /**
+   * The part of `container` nearest to `y`: the end of its last text below it, the start of its
+   * first text above it; a part without text selected whole. Null when no part is laid out.
+   */
+  #nearestInside(container: string, y: number): EditorSelection | null {
+    let best: { id: string; below: boolean } | null = null, dist = Infinity
+    for (const id of this.#tree.children.get(container) ?? []) {
+      const r = this.blockElement(id)?.getBoundingClientRect()
+      if (!r || (r.width === 0 && r.height === 0)) continue
+      const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0
+      if (d < dist) { dist = d; best = { id, below: y > (r.top + r.bottom) / 2 } }
+    }
+    if (!best) return null
+    const ctx = this.#ctx()
+    const all = stopsIn({ ...ctx, current: null }, best.id)
+    const stop = best.below ? all.at(-1) : all[0]
+    return stop ? stopEdge(new Draft(ctx), stop, best.below ? 'end' : 'start') : blockSelection(best.id)
   }
 
   /** The text point under the pointer: in the field there, or the nearest field (above or below a gap, beside a picture). */

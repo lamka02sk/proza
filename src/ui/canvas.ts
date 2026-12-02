@@ -86,10 +86,12 @@ export const BlockView = defineComponent({
       // Only these read \`spanning\`, so text parts do not re-render when it changes.
       const island = (!def || def.fields.length === 0 || def.group === true) && !(editor.tree.children.get(n.id)?.length) ? editor.spanning.value : false
       const look = legacyLook(editor, n.attrs)
+      // Only the few current blocks read the part, so moving the caret re-renders them and no others.
+      const current = editor.isCurrent(n.id)
       const wrapper: WrapperProps = {
         'data-block': n.id,
         'data-type': n.type,
-        class: ['pz-block', selected && 'is-selected', editor.isCurrent(n.id) && 'is-current', n.attrs.lock === 'move' || n.attrs.lock === 'all' ? 'is-locked' : false, `pz-t-${n.type.replace(/^core\//, '')}`, ...supportClasses(n.attrs, parentOf(editor.tree, n.id) === null), ...look.classes],
+        class: ['pz-block', selected && 'is-selected', current && 'is-current', current && ui?.part.value === n.id && 'is-part', n.attrs.lock === 'move' || n.attrs.lock === 'all' ? 'is-locked' : false, `pz-t-${n.type.replace(/^core\//, '')}`, ...supportClasses(n.attrs, parentOf(editor.tree, n.id) === null), ...look.classes],
         ...(look.style ? { style: look.style } : {}),
         tabindex: editor.isTabStop(n.id) ? 0 : -1,
         ...(named ? { 'aria-label': editor.labelFor(n), 'aria-describedby': ACTIONS_ID } : {}),

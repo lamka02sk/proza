@@ -145,7 +145,11 @@ function textFindings(node: BlockNode, attr: string, value: RichTextValue, ctx: 
     out.push({ rule: 'underline', group: 'text', severity: 'warning', ...at(u), fix: () => set(removeFormat(value, u.start, u.end, 'underline', ctx.formats)) })
   }
   for (const img of value.formats.filter((f) => f.type === 'image')) {
-    if (looksLikeFileName(img.attrs?.alt ?? '', img.attrs?.src)) out.push({ rule: 'alt-filename', group: 'media', severity: 'warning', ...at(img), params: { text: img.attrs?.alt ?? '' } })
+    const alt = img.attrs?.alt ?? ''
+    // A picture in text has no decorative choice, so an empty description is a missing one:
+    // imported `alt=""` is as often an editor's default as a decision.
+    if (alt.trim() === '') out.push({ rule: 'alt-missing-inline', group: 'media', severity: 'error', ...at(img) })
+    else if (looksLikeFileName(alt, img.attrs?.src)) out.push({ rule: 'alt-filename', group: 'media', severity: 'warning', ...at(img), params: { text: alt } })
   }
   if (ctx.colors) {
     for (const c of value.formats.filter((f) => f.type === 'color')) {

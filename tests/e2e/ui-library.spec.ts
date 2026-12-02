@@ -10,6 +10,28 @@ import { MOD, announcements, caret, item, list, open, para } from './editor-help
 const options = (page: Page) => page.getByRole('dialog', { name: /^Options for this part/ })
 const json = (page: Page) => page.evaluate(() => window.__editor!.json())
 
+test('a long palette in part options: one tab stop, arrows move by row and column, the name shows beside the label', async ({ page }) => {
+  await open(page, [para('Hello', 'a')], '?palette')
+  await caret(page, 'a', 1)
+  await page.locator('.gut:not(.is-hover) .cfg').click()
+  const colours = options(page).getByRole('group', { name: 'Colour' })
+  await expect(colours.getByRole('button')).toHaveCount(25)
+  await expect(colours.locator('[tabindex="0"]')).toHaveCount(1)
+  await colours.getByRole('button', { name: 'Default colour' }).focus()
+  // Eight to a row: Down from the default colour is the ninth swatch.
+  await page.keyboard.press('ArrowDown')
+  await expect(colours.getByRole('button', { name: 'Green', exact: true })).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(colours.getByRole('button', { name: 'Emerald' })).toBeFocused()
+  await expect(options(page).locator('.sw-name')).toHaveText('Emerald')
+  await page.keyboard.press('Enter')
+  expect((await json(page)).blocks[0]!.attrs.color).toBe('emerald')
+  await expect(colours.getByRole('button', { name: 'Emerald' })).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('End')
+  await expect(colours.getByRole('button', { name: 'Graphite' })).toBeFocused()
+  await expect(colours.locator('[tabindex="0"]')).toHaveAccessibleName('Graphite')
+})
+
 test('a checklist: `[ ] ` starts one, the box and Mod+Enter tick an item, with an announcement', async ({ page }) => {
   await open(page, [para('', 'a')])
   await caret(page, 'a', 0)

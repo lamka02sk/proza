@@ -76,6 +76,7 @@ export function defineEditorElement(defaults: ElementOptions = {}, tag = 'proza-
       const label = attr('label') ?? [...this.#internals.labels].map((l) => l.textContent?.trim() ?? '').join(' ')
       const draft = this.hasAttribute('draft') ? (attr('draft') || `${location.pathname}#${this.name || this.id}`) : defaults.draft
       const height = attr('height')
+      const onSave = attr('a11y-on-save')
       const options: CreateEditorOptions = {
         ...defaults,
         target: this,
@@ -88,7 +89,9 @@ export function defineEditorElement(defaults: ElementOptions = {}, tag = 'proza-
         ...(isSource(source) ? { contentSource: source } : {}),
         ...(height ? { height } : {}),
         ...(draft !== undefined ? { draft } : {}),
-        ...(attr('a11y-on-save') === 'block' || attr('a11y-on-save') === 'warn' ? { a11y: { onSave: attr('a11y-on-save') as 'warn' | 'block' } } : {}),
+        ...(onSave === 'block' || onSave === 'warn' || this.hasAttribute('a11y-inline')
+          ? { a11y: { ...(onSave === 'block' || onSave === 'warn' ? { onSave } : {}), ...(this.hasAttribute('a11y-inline') ? { inline: true } : {}) } }
+          : {}),
         readOnly: this.#readOnly(),
       }
       const proza = createEditor(options)

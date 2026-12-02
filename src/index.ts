@@ -241,8 +241,10 @@ export interface CreateEditorOptions {
   /**
    * The accessibility checker on save (Mod+S, a form submit): `warn` (default) saves and says how many
    * problems are left; `block` keeps the text from saving until the errors are fixed, and shows them.
+   * `inline` marks the problems in the text while writing: a badge with their number beside each part
+   * that has some, their words highlighted, and an outline around a part whose problem has no words (a picture).
    */
-  readonly a11y?: { readonly onSave?: 'warn' | 'block' }
+  readonly a11y?: { readonly onSave?: 'warn' | 'block'; readonly inline?: boolean }
   readonly hooks?: EditorHooks
   /** Language of the content (BCP 47), when it differs from the interface's: the published page's words and the checker's. */
   readonly contentLanguage?: string
@@ -407,6 +409,7 @@ function mount(host: HTMLElement, options: CreateEditorOptions): ProzaEditor {
       ...(options.locking ? { locking: true } : {}),
       toolbarItems: plugins.flatMap((p) => p.toolbar ?? []),
       ...(options.justify ? { justify: true } : {}),
+      ...(options.a11y?.inline ? { checkMarks: true } : {}),
       inspectorPanels: plugins.flatMap((p) => p.inspector ?? []),
       draft,
       ...(hooks.requestAttachment ? { requestAttachment: hooks.requestAttachment, replyTarget: host } : {}),

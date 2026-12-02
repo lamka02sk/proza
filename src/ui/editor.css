@@ -120,7 +120,8 @@
 /* Expanded: the field in the top layer, filling the viewport. */
 .ed:popover-open { position: fixed; inset: 0; inline-size: auto; block-size: auto; max-inline-size: none; max-block-size: none; margin: 0; padding: 0; border-radius: 0; overflow: hidden; }
 .ed:popover-open > .work { flex: 1 1 auto; overflow: auto; }
-.ed:popover-open > .work > .pz-canvas { max-inline-size: 840px; margin-inline: auto; }
+/* Add and the starters keep to the text column, as in the device preview. */
+.ed:popover-open > .work > :is(.pz-canvas, .appender, .starter) { max-inline-size: 840px; margin-inline: auto; }
 .ed::backdrop { background: var(--desk); }
 /* A fixed height (TinyMCE autoresize off): the text scrolls, the status line stays at the bottom. */
 .ed.is-fixed { block-size: var(--pz-height); }
@@ -131,25 +132,34 @@
 .note-text { flex: 1 1 16em; font-weight: 600; }
 .note + .work { border-radius: 0; }
 
-.work { position: relative; border-radius: 9px 9px 0 0; background: var(--page); transition: background-color .3s, padding .55s var(--ease); scroll-padding-block-end: 64px; }
+/* The part tools beside the text: settings button, 2px, the 20px handle over the stems. The canvas's start
+   gutter is this and the part's 10px bleed, so the stems sit 14px from the text. */
+.work { --gut: 46px; position: relative; border-radius: 9px 9px 0 0; background: var(--page); transition: background-color .3s, padding .55s var(--ease); scroll-padding-block-end: 64px; }
 .work.is-preview { padding: 14px 0; background: var(--desk); }
 /* The text column is as wide as the device; the gutter for the part tools comes on top. */
-.work.is-preview > .pz-canvas { box-sizing: content-box; inline-size: var(--pz-device, 390px); max-inline-size: calc(100% - 86px); margin-inline: auto; border-radius: 6px; box-shadow: var(--shadow); }
+.work.is-preview > :is(.pz-canvas, .appender, .starter) { box-sizing: content-box; inline-size: var(--pz-device, 390px); max-inline-size: calc(100% - var(--gut) - 36px); margin-inline: auto; }
+.work.is-preview > .pz-canvas { border-radius: 6px; box-shadow: var(--shadow); }
 .work.is-tablet { --pz-device: 768px; }
 .work.is-phone { --pz-device: 390px; }
 .work.is-phone > .pz-canvas { font-size: 16px; }
 .work.is-dragging { cursor: grabbing; user-select: none; -webkit-user-select: none; }
 
 /* ------------------------------------------------------------------------
-   The canvas. The 60px start gutter holds the part tools. */
-.pz-canvas { min-block-size: 150px; padding: 16px 26px 20px 60px; padding-inline: 60px 26px; border-radius: 9px 9px 0 0; background: var(--page); font-size: 17px; line-height: 1.6; overflow-wrap: break-word; transition: margin .55s var(--ease), padding .55s var(--ease); }
+   The canvas. The start gutter holds the part tools (--gut). */
+.pz-canvas { min-block-size: 150px; padding: 16px 26px 20px; padding-inline: calc(var(--gut) + 10px) 26px; border-radius: 9px 9px 0 0; background: var(--page); font-size: 17px; line-height: 1.6; overflow-wrap: break-word; transition: margin .55s var(--ease), padding .55s var(--ease); }
 .pz-canvas.is-selecting, .pz-canvas.is-selecting * { user-select: none; -webkit-user-select: none; }
 
 /* Content as published comes from src/render/content.css (the canvas is a .pz-content). */
 /* The canvas is not a size container: a second container around 2,000 parts doubled the cost of Enter and of
    selecting all. Its column queries follow the field instead (.pz is also named pz-content),
    and cqi units resolve there. Nor is it a grid: wide and full parts have no wider page to go to here. */
-.pz-canvas.pz-content { container-type: normal; display: block; }
+.pz-canvas.pz-content { container-type: normal; display: flow-root; }
+/* A floated picture (content.css): the parts give up their containment while the text has one, or their text could
+   not flow around a picture in another part. Only then: the containment is what keeps 2,000 parts fast. */
+.pz-canvas:has(.pz-float-start, .pz-float-end, img[data-pz-style*="float"]) > .pz-block { content-visibility: visible; }
+/* Above the parts after it: they are positioned for their tools and would paint their wash over the picture. */
+.pz-canvas > :is(.pz-float-start, .pz-float-end) { z-index: 1; }
+.pz-canvas img:is(.pz-float-start, .pz-float-end, [data-pz-style*="float"]) { position: relative; z-index: 1; }
 /* Device preview: the canvas is narrowed to a device's width and becomes the container, so the content
    answers that width as it will on the device. Only while previewing, so typing keeps its speed otherwise. */
 .work.is-preview > .pz-canvas.pz-content { container-type: inline-size; }
@@ -175,12 +185,12 @@ li.pz-block { margin-inline: 0; padding-inline: .2em 0; }
 .pz-table :is(th, td).pz-block { padding: 4px 8px; }
 .pz-table :is(th, td) > .pz-block { margin-inline: 0; padding-inline: 0; }
 
-/* Hover is a faint version of the selection colour on the part (a top-level block).
-   No transition: selecting all parts would start one per part. */
-.pz-canvas > .pz-block:hover { background: color-mix(in srgb, var(--wash) 45%, transparent); }
-/* The part you are on, and selected parts, take the wash. */
+/* Hover is a faint version of the selection colour on the part under the pointer, at any depth
+   (`data-hover`, set by the interface). No transition: selecting all parts would start one per part. */
+.pz-canvas .pz-block[data-hover] { background: color-mix(in srgb, var(--wash) 45%, transparent); }
+/* The part you are on (in a column or a group too), and selected parts, take the wash. */
 /* After hover and as specific, so hovering a selected part keeps its full wash. */
-.has-tools > .pz-block.is-current, .pz-canvas > .pz-block.is-selected, .pz-block .pz-block.is-selected { background: var(--wash); }
+.has-tools .pz-block.is-part, .pz-canvas > .pz-block.is-selected, .pz-block .pz-block.is-selected { background: var(--wash); }
 /* Nested selections stay within their boxes. Only the part has stems in the gutter. */
 .pz-block .pz-block.is-selected { outline: 1px solid var(--edge); outline-offset: -1px; }
 .pz-block.is-selected:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
@@ -191,7 +201,8 @@ li.pz-block { margin-inline: 0; padding-inline: .2em 0; }
 @keyframes pz-stem { from { transform: scaleY(0); } }
 
 /* A part being dragged lifts; an orange line shows where it will land. */
-.pz-block[data-drag] { z-index: 7; background: var(--page); box-shadow: var(--shadow); }
+/* It lets the pointer through, so what is under it decides where it lands. */
+.pz-block[data-drag] { z-index: 7; background: var(--page); box-shadow: var(--shadow); pointer-events: none; }
 
 /* A separator is chosen as a whole; give it a target the size of a line. */
 .pz-t-separator { padding-block: 10px; cursor: default; }
@@ -307,16 +318,37 @@ video.pz-media { background: #000; }
 .cellbar .btn:hover { background: var(--on-hover); }
 .cellbar .btn[aria-expanded="true"], .cellbar .btn[data-state="open"] { background: var(--accent); color: #121214; }
 .cellbar :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* A container's bar (Columns, Group; decision 0021): the cell bar over the container's start corner, over the
+   end of the part before it; under the container when it is the first part. Its name selects the container whole. */
+.ctbar { flex-wrap: wrap; align-items: center; }
+.ctbar.is-below { translate: 0 16px; transform-origin: top left; }
+/* The ratio drawings read in the text direction: the first column is on the right in right-to-left text. */
+[dir="rtl"] .ctbar [data-pz-ratio] .ic { scale: -1 1; }
+[dir="rtl"] .ctbar.is-below { transform-origin: top right; }
+.ctbar .ctbar-name { padding-inline: 10px; }
+.ctbar .btn-icon { inline-size: 30px; padding: 0; }
+.ctbar .btn.is-on { background: var(--accent); color: #121214; }
+.ctbar .btn[aria-disabled="true"] { opacity: .45; cursor: default; }
+.ctbar .btn[aria-disabled="true"]:hover { background: transparent; }
+.ctbar-sep { align-self: stretch; inline-size: 1px; margin: 6px 2px; background: color-mix(in srgb, var(--on-ink) 28%, transparent); }
 
 /* ------------------------------------------------------------------------
    Layout parts in the canvas. Columns show their edges while you are in them. */
 .pz-canvas .pz-columns.pz-block { padding-block: 4px; }
 .pz-canvas .pz-column.pz-block { margin: 0; padding: 4px 6px; min-block-size: 2.4em; }
-.pz-canvas .pz-columns:is(.is-current, .is-selected, :hover) > .pz-column { box-shadow: inset 0 0 0 1px var(--line); }
+/* While you are in them the columns are faint fills, not lines: the stems of a part in a column sit
+   across the column's edge, and a line there fought with them. */
+.pz-canvas .pz-columns:is(.is-current, .is-selected, :hover) > .pz-column { background: color-mix(in srgb, var(--hover) 55%, transparent); }
+/* At rest a column with only an empty text shows a faint dashed frame (canvas only), so it reads as a
+   place to click and type, not as a gap. */
+.pz-canvas .pz-columns:not(.is-current, .is-selected, :hover) > .pz-column.is-empty { outline: 1px dashed var(--edge); outline-offset: -1px; cursor: text; }
 .pz-canvas .pz-column.pz-block.is-selected { outline-offset: -1px; }
 .pz-canvas .pz-column > .pz-block { margin-inline: 0; }
 .pz-canvas .pz-group:not(.pz-look-panel, .pz-look-line):is(.is-current, :hover) { outline: 1px dashed var(--line); outline-offset: -1px; }
 .pz-canvas .pz-group > .pz-block, .pz-canvas .pz-details-body > .pz-block { margin-inline: 0; }
+/* A plain group has no box of its own on the page: its parts bleed into its padding as top-level parts bleed
+   into the gutter, so their text lines up with the text around the group. */
+.pz-canvas .pz-group:not(.pz-look-panel, .pz-look-line) > .pz-block { margin-inline: -10px; }
 .pz-summary { display: flex; align-items: baseline; gap: 6px; font-weight: 600; }
 .pz-summary-mark { flex: none; display: inline-flex; color: var(--accent-text); }
 .pz-summary-mark .ic { inline-size: 16px; block-size: 16px; translate: 0 2px; transition: rotate .2s var(--ease); }
@@ -361,8 +393,9 @@ video.pz-media { background: #000; }
 .btn-add { justify-content: center; background: var(--accent); color: #121214; }
 .btn-add:hover { background: var(--accent-hi); }
 .btn kbd { margin-inline-start: auto; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; font: 12px/18px ui-monospace, monospace; color: var(--ink-2); }
-.glyph { inline-size: 18px; font: 700 17px/1 Georgia, serif; text-align: center; }
-.glyph-i { font-weight: 400; font-style: italic; }
+/* The letters on the format bar's buttons (not .glyph: that is a tile of Special characters). */
+.fmt-glyph { inline-size: 18px; font: 700 17px/1 Georgia, serif; text-align: center; }
+.fmt-glyph-i { font-weight: 400; font-style: italic; }
 .lab { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .hint { margin: 0; font-size: 13px; color: var(--ink-2); }
 .hint.is-error { color: var(--danger); font-weight: 600; }
@@ -384,7 +417,10 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 .row > .seg { flex: 0 1 auto; }
 .row-col { flex-direction: column; align-items: stretch; justify-content: center; gap: 5px; padding: 6px; }
 .rule { block-size: 1px; margin: 4px 0; background: var(--line); flex: none; }
-.sws { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 2px; }
+.sw-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.sw-name { overflow: hidden; color: var(--ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+/* Eight to a row, so Up and Down move by a column (SWATCH_COLUMNS). */
+.sws { display: grid; grid-template-columns: repeat(8, auto); justify-content: start; gap: 10px; padding: 2px; }
 .sw { inline-size: 24px; block-size: 24px; padding: 0; border: 0; border-radius: 50%; background: currentColor; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .5); cursor: pointer; transition: transform .15s var(--ease); }
 .sw-default { color: var(--ink); }
 .sw:hover { transform: scale(1.1); }
@@ -411,8 +447,19 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 .pop-pad { gap: 8px; inline-size: 300px; padding: 12px; }
 .pop-add { gap: 10px; inline-size: 448px; padding: 10px; }
 .pop-blk { inline-size: 300px; padding: 6px; }
+/* A picture in the text (picture.ts): its panel by the picture, the ring around it beside the field. */
+.pop-pic { inline-size: 320px; padding: 6px; }
+.pop-pic > .lab { padding: 6px 6px 0; }
+.pic-sources, .pic-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; }
+.pic-actions .btn-icon { margin-inline-start: auto; }
+.pic-address { gap: 6px; }
+.pic-address .field { flex: 1 1 auto; min-inline-size: 0; }
+.pic-upload { justify-content: flex-start; }
+.pic-ring { position: absolute; z-index: 2; border-radius: 3px; outline: 2px solid var(--ink); outline-offset: 2px; pointer-events: none; }
 .pop-outline { inline-size: 340px; padding: 10px; }
 .pop-menu { min-inline-size: 220px; }
+/* A menu's choice of one (device preview, colour) lists its items like the rest of the menu. */
+.pop-menu > [role="group"] { display: flex; flex-direction: column; gap: 2px; }
 .pop-lab { padding: 6px 10px 2px; }
 .pop-title { font-size: 15px; }
 .pop-text { margin: 0; }
@@ -454,9 +501,14 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 
 /* ------------------------------------------------------------------------
    Part tools: beside the part you are on, and beside the part under the pointer. */
-.gut { position: absolute; z-index: 3; display: flex; align-items: flex-start; gap: 2px; inline-size: 50px; padding-inline-end: 1px; }
-.gut.is-hover { opacity: .9; }
-.cfg { display: inline-flex; align-items: center; justify-content: center; inline-size: 24px; block-size: 24px; margin-block-start: 5px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); cursor: pointer; transition: background-color .15s, color .15s; }
+.gut { position: absolute; z-index: 3; display: flex; align-items: flex-start; gap: 2px; inline-size: var(--gut); }
+/* Under the set of the part you are on: the parts of a plain group line up with it (decision 0021),
+   so the group's tools under the pointer and the part's tools can sit in the same place. */
+.gut.is-hover { z-index: 2; opacity: .9; }
+/* Inside a container the handle alone: between two columns there are 36px, and the settings
+   button would sit over the neighbour. The stems open the same options. */
+.gut.is-nested { --gut: 20px; }
+.cfg { flex: none; display: inline-flex; align-items: center; justify-content: center; inline-size: 24px; block-size: 24px; margin-block-start: 5px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--ink-2); cursor: pointer; transition: background-color .15s, color .15s; }
 .cfg .ic { inline-size: 17px; block-size: 17px; }
 .cfg:hover { background: var(--hover); color: var(--ink); }
 .cfg.is-on { background: var(--on); color: var(--on-ink); }
@@ -468,6 +520,8 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 .legs { align-self: stretch; inline-size: 20px; min-block-size: 24px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: grab; touch-action: none; transition: background-color .15s; }
 .legs:hover, .legs[aria-expanded="true"] { background: var(--hover); }
 .work.is-dragging .legs { cursor: grabbing; }
+/* While a part is carried only the stems you hold stay: the plus and the settings button would sit on what it passes. */
+.work.is-dragging :is(.plus, .cfg) { visibility: hidden; }
 /* The plus sits on the end corner of the part, where the new part will appear. A 5px ring around
    the 26px circle also takes the pointer. The plus sign is two 12 by 2 px bars on whole pixels. */
 .plus { position: absolute; z-index: 2; inline-size: 36px; block-size: 36px; margin: 0; padding: 0; border: 5px solid transparent; border-radius: 50%; background: var(--accent-deep) padding-box; color: #FFFFFF; cursor: pointer; transition: background-color .15s; --turn: 0deg; }
@@ -477,14 +531,18 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 .plus:hover, .btn-end:hover .plus-chip { --turn: 90deg; }
 .plus[aria-expanded="true"], .btn-end.is-on .plus-chip { --turn: 45deg; }
 .plus:focus-visible { outline: 2px solid var(--ink); outline-offset: 0; }
-.dropline { position: absolute; inset-inline: 50px 16px; z-index: 4; block-size: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; transition: inset-block-start .14s var(--ease); }
+/* Above the carried part (z-index 7), which would otherwise hide the line right under the pointer. */
+.dropline { position: absolute; inset-inline: var(--gut) 16px; z-index: 8; block-size: 3px; border-radius: 2px; background: var(--accent); pointer-events: none; transition: inset-block-start .14s var(--ease), inset-inline-start .14s var(--ease), inline-size .14s var(--ease); }
+/* A container with only an empty text, which the dragged part will take the place of: framed as an empty picture is under a dragged file. */
+.droparea { position: absolute; z-index: 4; box-sizing: border-box; border: 2px solid var(--accent-deep); border-radius: 6px; background: color-mix(in srgb, var(--wash) 70%, transparent); pointer-events: none; }
 
 /* Always there under the text: the obvious way to add something, in words. */
-.appender { padding: 0 26px 12px 56px; padding-inline: 56px 26px; font-size: 14px; line-height: 1.4; }
-.btn-end { padding: 0 12px 0 4px; padding-inline: 4px 12px; color: var(--ink-2); }
+.appender { padding: 0 26px 12px; padding-inline: calc(var(--gut) + 10px) 26px; font-size: 14px; line-height: 1.4; }
+/* The plus lines up with the text; the button's own padding goes into the gutter. */
+.btn-end { margin-inline-start: -4px; padding: 0 12px 0 4px; padding-inline: 4px 12px; color: var(--ink-2); }
 .btn-end.is-on { background: var(--hover); color: var(--ink); }
 .plus-chip { position: relative; display: inline-block; flex: none; inline-size: 24px; block-size: 24px; border-radius: 6px; background: var(--accent-deep); color: #FFFFFF; --turn: 0deg; }
-.starter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 26px 10px 60px; padding-inline: 60px 26px; font-size: 14px; }
+.starter { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 26px 10px; padding-inline: calc(var(--gut) + 10px) 26px; font-size: 14px; }
 
 /* ------------------------------------------------------------------------
    The format bar. As a bubble: above the selected words, and nowhere else. */
@@ -511,6 +569,7 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 [dir="rtl"] .fmt-bubble { transform: translate(50%, calc(-100% - 8px)); }
 .fmt-bubble.is-below { transform: translate(-50%, 8px); transform-origin: top center; }
 [dir="rtl"] .fmt-bubble.is-below { transform: translate(50%, 8px); }
+.fmt-bubble.is-away { opacity: 0; pointer-events: none; }
 @keyframes pz-bubble { from { opacity: 0; scale: .9; } }
 /* Docked: a bar at the top of the field (an option). */
 .fmt-docked { position: sticky; inset-block-start: 0; z-index: 5; flex-wrap: wrap; margin: 6px 6px 0; }
@@ -527,17 +586,37 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 .fmt-superscript, .fmt-subscript { font-size: 11px; }
 .fmt-superscript { vertical-align: super; }
 .fmt-subscript { vertical-align: sub; }
+.fmt-highlight { border-radius: 3px; background: var(--wash); }
+.fmt-kbd { font: 11px/16px ui-monospace, monospace; border: 1px solid var(--edge); border-block-end-width: 2px; border-radius: 4px; }
+.fmt-abbr { text-decoration: underline dotted; text-underline-offset: 2px; }
+.fmt-lang { display: inline-flex; justify-content: center; }
+/* Colour: the letter over a bar in the colour of the selected words, ringed so a dark colour shows on the bar. */
+.fmt-a { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.fmt-a .fmt-glyph { font-weight: 400; font-size: 16px; }
+.fmt-bar { inline-size: 16px; block-size: 3px; border-radius: 2px; background: currentColor; box-shadow: 0 0 0 1px color-mix(in srgb, var(--on-ink) 30%, transparent); }
+/* A long palette in the colour menu: a grid of dots, the name below (SWATCH_COLUMNS). */
+.pop-menu > .sw-grid[role="group"] { display: grid; grid-template-columns: repeat(8, 32px); gap: 2px; }
+.sw-tile { display: flex; align-items: center; justify-content: center; block-size: 32px; border-radius: 8px; outline: none; cursor: pointer; }
+.sw-tile .sw-dot { inline-size: 20px; block-size: 20px; transition: transform .15s var(--ease); }
+.sw-tile[data-highlighted] { background: var(--hover); }
+.sw-tile[data-state="checked"] .sw-dot { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--ink); }
+.sw-tile:hover .sw-dot { transform: scale(1.1); }
+.pop-menu > .sw-name { min-block-size: 1.45em; padding: 4px 8px 2px; }
+.sw-dot { flex: none; inline-size: 14px; block-size: 14px; border-radius: 50%; background: currentColor; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .5); }
 
 /* ------------------------------------------------------------------------
    The status line: what you are on, what just happened, and the way back. Sticky while a long text scrolls. */
-.status { position: sticky; inset-block-end: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; min-block-size: 35px; padding: 3px 4px 3px 12px; padding-inline: 12px 4px; border-block-start: 1px solid var(--line); border-radius: 0 0 9px 9px; background: var(--panel); font-size: 13px; color: var(--ink-2); }
+.foot { position: sticky; inset-block-end: 0; z-index: 3; }
+.status { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; min-block-size: 35px; padding: 3px 4px 3px 12px; padding-inline: 12px 4px; border-block-start: 1px solid var(--line); border-radius: 0 0 9px 9px; background: var(--panel); font-size: 13px; color: var(--ink-2); }
+/* The status line's menus open inside the foot, so while one is open the foot rises above the format bubble (z-index 6), or the bubble covers the menu. */
+.foot:has(.pop) { z-index: 20; }
 .ed:popover-open .status { border-radius: 0; }
-.status-l { flex: 1 1 0; min-inline-size: 0; overflow: hidden; }
+.status-l { flex: 1 1 0; min-inline-size: 0; }
 .status-r { display: flex; align-items: center; gap: 1px; flex: none; }
-.msg { display: flex; align-items: center; gap: 8px; min-inline-size: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: pz-msg .45s var(--ease); }
-.msg > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+/* A long tip or message wraps (the foot grows) rather than being cut off where nobody can read it. */
+.msg { display: block; min-inline-size: 0; padding-block: 4px; line-height: 1.35; text-wrap: pretty; animation: pz-msg .45s var(--ease); }
 .msg strong { color: var(--ink); }
-.msg-on { color: var(--ink); font-weight: 600; }
+.msg-on { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--ink); font-weight: 600; }
 .msg-on::before { content: ""; inline-size: 7px; block-size: 7px; border-radius: 50%; background: var(--accent); flex: none; }
 .msg .btn { flex: none; }
 @keyframes pz-msg { from { opacity: 0; transform: translateY(12px); filter: blur(4px); } }
@@ -573,9 +652,23 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 .ck-row:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 /* Shape, not colour alone: a filled dot to fix, a ring to look at. */
 .ck-mark { box-sizing: border-box; inline-size: 9px; block-size: 9px; margin-block-start: 6px; flex: none; border-radius: 50%; }
-.ck-mark.is-error { background: var(--accent-text); }
+.ck-mark.is-error { background: var(--danger); }
 .ck-mark.is-warning { border: 1.5px solid var(--ink-2); }
 .ck-text { display: grid; gap: 1px; min-inline-size: 0; }
+/* Problems marked while writing (`a11y.inline`): a badge on the part's top end corner, as the plus sits on its bottom one,
+   and an outline around a part whose problem has no words. Filled for an error, a ring for a warning. */
+.ck-marks { position: absolute; inset-block-start: 0; inset-inline-start: 0; --ck: var(--danger); --ck-ring: color-mix(in srgb, var(--danger) 55%, transparent); }
+.ck-badge { position: absolute; z-index: 4; display: inline-flex; align-items: center; gap: 4px; box-sizing: border-box; block-size: 24px; margin: 0; padding: 0 9px 0 6px; padding-inline: 6px 9px; border: 1.5px solid var(--ck); border-radius: 999px; background: color-mix(in srgb, var(--danger) 10%, var(--page)); color: var(--ck); box-shadow: 0 1px 2px rgba(18, 18, 20, .08), 0 4px 10px -4px rgba(180, 35, 24, .35); font: inherit; font-size: 12.5px; font-weight: 700; line-height: 1; letter-spacing: .01em; font-variant-numeric: tabular-nums; cursor: pointer; translate: -100% 0; transition: box-shadow .2s var(--ease), scale .2s var(--ease); animation: pz-pop .24s var(--ease); }
+[dir="rtl"] .ck-badge { translate: 100% 0; }
+.ck-badge .ic { inline-size: 15px; block-size: 15px; stroke-width: 2; }
+.ck-badge.is-error { background: var(--ck); color: var(--page); }
+.ck-badge:hover { scale: 1.06; box-shadow: 0 1px 2px rgba(18, 18, 20, .1), 0 8px 18px -6px rgba(180, 35, 24, .5); }
+/* A ring that swells out of the badge and fades: steadily for errors, twice when a warning appears. */
+.ck-badge::after { content: ""; position: absolute; inset: -1.5px; border-radius: inherit; pointer-events: none; animation: ck-pulse 2.4s var(--ease) 2 .3s; }
+.ck-badge.is-error::after { animation-iteration-count: infinite; }
+@keyframes ck-pulse { 0% { box-shadow: 0 0 0 0 var(--ck-ring); } 70%, 100% { box-shadow: 0 0 0 9px transparent; } }
+.ck-area { position: absolute; z-index: 1; box-sizing: border-box; border: 1.5px dashed var(--ck); border-radius: 9px; pointer-events: none; }
+.ck-area.is-error { border-style: solid; background: color-mix(in srgb, var(--danger) 6%, transparent); }
 .ck-msg { font-weight: 600; overflow-wrap: anywhere; }
 .ck-part { overflow: hidden; font-size: 13px; color: var(--ink-2); text-overflow: ellipsis; white-space: nowrap; }
 .ck-detail { display: flex; flex-direction: column; gap: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--line); }
@@ -586,7 +679,7 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 .ck-none strong { color: var(--ink); }
 .ck-ok { display: inline-flex; align-items: center; justify-content: center; inline-size: 22px; block-size: 22px; flex: none; border-radius: 50%; background: var(--hover); color: var(--ink); }
 .ck-ok .ic { inline-size: 14px; block-size: 14px; }
-::highlight(pz-check) { background-color: rgba(255, 106, 43, .22); }
+::highlight(pz-check) { background-color: rgba(240, 60, 48, .3); }
 ::highlight(pz-check-current) { background-color: var(--accent); color: #121214; }
 
 /* Dialogs: keyboard help and source view */
@@ -661,7 +754,7 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 /* ------------------------------------------------------------------------
    More tools: the find bar, the character picker, counts, the page as published. */
 .menu-sep { block-size: 1px; margin: 4px 6px; background: var(--line); }
-.findbar { position: sticky; inset-block-end: 35px; z-index: 3; display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-block-start: 1px solid var(--line); background: var(--page); font-size: 13px; animation: pz-msg .3s var(--ease); }
+.findbar { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-block-start: 1px solid var(--line); background: var(--page); font-size: 13px; animation: pz-msg .3s var(--ease); }
 .find-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .find-field { flex: 1 1 14em; min-inline-size: 0; }
 .find-row .field { block-size: 30px; }
@@ -704,22 +797,27 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
   .plus { display: none; }
   .pop-add { inline-size: calc(100cqw - 12px); }
   .sw { inline-size: 30px; block-size: 30px; }
+  .sws { gap: 5px; }
+  .pop-menu > .sw-grid[role="group"] { grid-template-columns: repeat(8, 36px); }
+  .sw-tile { block-size: 36px; }
   .drop { padding: 18px 12px; }
-  .pop-blk, .pop-pad, .pop-outline { inline-size: min(340px, calc(100cqw - 12px)); }
+  .pop-blk, .pop-pad, .pop-outline, .pop-pic { inline-size: min(340px, calc(100cqw - 12px)); }
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .seg .btn { block-size: 38px; }
   .field { block-size: 44px; }
   .bubble .btn { block-size: 40px; }
   .bubble .btn-icon { inline-size: 42px; }
   .bubble .field { inline-size: 170px; block-size: 40px; }
-  .pz-canvas { padding: 12px 14px 18px 62px; padding-inline: 62px 14px; font-size: 16px; }
-  .appender, .starter { padding-inline: 58px 14px; }
+  .work { --gut: 50px; }
+  .pz-canvas { padding: 12px 14px 18px; padding-inline: calc(var(--gut) + 10px) 14px; font-size: 16px; }
+  .appender, .starter { padding-inline: calc(var(--gut) + 10px) 14px; }
   .cfg { inline-size: 28px; block-size: 28px; margin-block-start: 2px; }
   .tb { grid-template-columns: minmax(0, 1fr) 28px; }
   .tadd-row { block-size: 32px; }
   .cellbar .btn { block-size: 40px; }
+  .ctbar .btn-icon { inline-size: 36px; }
   .tadd, .pz-add-button { opacity: 1; }
-  .dropline { inset-inline: 52px 4px; }
+  .dropline { inset-inline: var(--gut) 4px; }
   /* The message gets its own line; the tools wrap rather than push the field wider. */
   .status { flex-wrap: wrap; }
   .status-l { flex-basis: 100%; padding-block: 4px; }
@@ -730,24 +828,30 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 @media (pointer: coarse) {
   .btn, .btn-s { min-block-size: 44px; }
   .btn-icon, .btn-s.btn-icon { min-inline-size: 44px; }
+  /* The bigger settings button narrows the handle to 16px rather than widen the gutter. */
+  .work { --gut: 50px; }
   .cfg { inline-size: 32px; block-size: 32px; }
   .tree-row, .ck-row { min-block-size: 44px; }
 }
 
 @media (forced-colors: active) {
-  .pz-block.is-selected, .has-tools > .pz-block.is-current { outline: 2px solid Highlight; outline-offset: 1px; }
+  .pz-block.is-selected, .has-tools .pz-block.is-part { outline: 2px solid Highlight; outline-offset: 1px; }
   .pz-block .pz-block.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
   .stems span { background: Highlight; forced-color-adjust: none; }
+  .sw-dot, .fmt-bar { forced-color-adjust: none; border: 1px solid CanvasText; }
   .ed:focus-within { outline-color: Highlight; }
   .pop, .bubble, .dlg, .status { border: 1px solid CanvasText; }
   .tile.is-active, .tree-row.is-moving { outline: 2px solid Highlight; }
   .btn.is-on, .seg .btn.is-on, .cfg.is-on { outline: 2px solid Highlight; outline-offset: -2px; }
   .plus, .plus-chip { forced-color-adjust: none; background: ButtonText; color: ButtonFace; }
   .dropline { background: Highlight; forced-color-adjust: none; }
+  .droparea { border-color: Highlight; background: transparent; forced-color-adjust: none; }
   .pz-meter > span { background: Highlight; forced-color-adjust: none; }
   .pz-notice, .pz-embed-card, .pz-upload, .note { border: 1px solid CanvasText; }
   .sw { forced-color-adjust: none; border: 1px solid CanvasText; }
   .sw.is-on { outline-color: Highlight; }
+  .sw-tile[data-highlighted] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .sw-tile[data-state="checked"] .sw-dot { outline: 2px solid CanvasText; outline-offset: 2px; }
   ::highlight(pz-find) { background-color: Mark; color: MarkText; }
   ::highlight(pz-find-current), ::highlight(pz-nbsp) { background-color: Highlight; color: HighlightText; }
   .glyph.is-active, .btn.find-opt.is-on { outline: 2px solid Highlight; outline-offset: -2px; }
@@ -756,6 +860,9 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
   .cellbar, .tadd, .pz-add-button { border: 1px solid CanvasText; }
   .pz-canvas .pz-table :is(th, td).pz-block.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
   .pz-canvas .pz-columns:is(.is-current, .is-selected, :hover) > .pz-column { outline: 1px solid CanvasText; }
+  .pz-canvas .pz-columns > .pz-column.is-empty { outline: 1px dashed CanvasText; outline-offset: -1px; }
+  .ctbar .btn.is-on { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ctbar-sep { background: CanvasText; }
   .link-opt.is-active { outline: 2px solid Highlight; }
   ::highlight(pz-boundary) { background-color: Highlight; color: HighlightText; }
   ::highlight(pz-check) { background-color: Mark; color: MarkText; }
@@ -765,13 +872,17 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
   .ck-mark.is-error { background: CanvasText; }
   .ck-mark.is-warning { border-color: CanvasText; }
   .btn-count .count { background: CanvasText; color: Canvas; box-shadow: none; }
+  .ck-badge, .ck-area { forced-color-adjust: none; border-color: CanvasText; box-shadow: none; }
+  .ck-badge { background: Canvas; color: CanvasText; }
+  .ck-badge.is-error { background: CanvasText; color: Canvas; }
+  .ck-area.is-error { background: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   /* Each element that moves, by name. A universal reset (.pz *) doubled the cost of Enter at 2,000 parts in
      WebKit; ui-a11y.spec.ts checks that nothing here is left animating. */
   .ed, .work, .pz-canvas, .btn, .btn-more .ic, .cfg, .legs, .plus, .plus::before, .plus::after, .plus-chip::before, .plus-chip::after,
-  .dropline, .tree-twist .ic, .tile, .pop, .stems span, .fmt-bubble, .msg, .dlg[open],
-  .drop, .pz-meter > span, .pz-img, .pz-notice, .pz-embed-play, .sw, .link-results,
-  .cellbar, .tadd, .pz-add-button, .pz-summary-mark .ic, .findbar, .glyph, .note { animation: none !important; transition: none !important; }
+  .dropline, .droparea, .tree-twist .ic, .tile, .pop, .stems span, .fmt-bubble, .msg, .dlg[open],
+  .drop, .pz-meter > span, .pz-img, .pz-notice, .pz-embed-play, .sw, .sw-tile .sw-dot, .link-results,
+  .cellbar, .tadd, .pz-add-button, .pz-summary-mark .ic, .findbar, .glyph, .note, .ck-badge, .ck-badge::after { animation: none !important; transition: none !important; }
 }

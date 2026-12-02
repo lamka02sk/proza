@@ -9,7 +9,7 @@ import { shallowReactive, watch } from 'vue'
 import type { Editor } from '../editor/editor'
 import { createId } from '../model/tree'
 import { safeUrl } from '../model/url'
-import { type MediaKind, type ToPatch, type UploadAdapter, type UploadEvent, type UploadSource, accepts } from '../editor/upload'
+import { type MediaKind, type ToPatch, type UploadAdapter, type UploadEvent, type UploadResult, type UploadSource, accepts } from '../editor/upload'
 
 export { ACCEPT, accepts, type MediaKind, type ToPatch, type UploadAdapter, type UploadResult, type UploadSource } from '../editor/upload'
 
@@ -125,6 +125,47 @@ export class Uploads {
       if (!same && !editor.setAttrs(blockId, patch, this.#t.uploaded(file.name))) { report('cancelled', { reason: 'readOnly' }); return }
       report('succeeded', { result })
     })()
+  }
+
+  /**
+   * Upload `file` for a picture inside the text of `blockId` (an inline object has no attributes of its own to patch):
+   * the result once uploaded, or null when it failed, is the wrong type or `signal` stopped it. Reported like any upload.
+   */
+  async upload(kind: MediaKind, file: File, source: UploadSource, blockId: string, signal: AbortSignal): Promise<UploadResult | null> {
+    const adapter = this.#adapter
+    if (!adapter) return null
+    const editor = this.#editor
+    const attempt = createId()
+    const report = (status: UploadEvent['status'], more: Partial<UploadEvent> = {}): void => {
+      editor.reportUpload({ attempt, status, blockId, kind, source, file, ...more })
+    }
+    // A function, so a check after a wait reads the signal as it is then.
+    const stopped = (): boolean => signal.aborted
+    const fail = (reason: 'type' | 'adapter'): null => {
+      report('failed', { reason })
+      editor.announce(reason === 'type' ? this.#t.wrongType(kind) : this.#t.failed(file.name), 'assertive')
+      return null
+    }
+    if (!accepts(kind, file)) return fail('type')
+    report('started')
+    editor.announce(this.#t.uploading(file.name))
+    await this.#turn()
+    let result: UploadResult
+    try {
+      if (stopped()) { report('cancelled', { reason: 'author' }); return null }
+      result = await adapter(file, {
+        signal, kind, blockId, source,
+        onProgress: (f) => { if (Number.isFinite(f) && !stopped()) report('progress', { progress: Math.max(0, Math.min(1, f)) }) },
+      })
+    } catch {
+      if (stopped()) { report('cancelled', { reason: 'author' }); return null }
+      return fail('adapter')
+    } finally { this.#done() }
+    if (stopped()) { report('cancelled', { reason: 'author' }); return null }
+    // The adapter's address is data from the host's server: it passes the same allow-list as any URL.
+    if (typeof result !== 'object' || typeof result.url !== 'string' || safeUrl(result.url) === null) return fail('adapter')
+    report('succeeded', { result })
+    return result
   }
 
   retry(key: string, toPatch: ToPatch): void {

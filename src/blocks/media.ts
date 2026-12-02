@@ -81,7 +81,7 @@ export const image = defineSchema({
     imgStyle: { type: 'string', pattern: STYLE_PATTERN, maxLength: 2000, sparse: true },
     imgClass: { type: 'string', pattern: CLASS_LIST, maxLength: 2000, sparse: true },
   },
-  supports: { anchor: true, align: true, bleed: true },
+  supports: { anchor: true, align: true, bleed: true, float: true },
   render: (b, ctx) => {
     const a = b.attrs
     if (a.src === '') return EMPTY_HTML

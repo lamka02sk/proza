@@ -24,6 +24,8 @@ const item = (type: string, drawing: InserterItem['drawing'], keywords: readonly
 const column = (ctx: Pick<StructureContext, 'schemas' | 'createId'>, children?: readonly Block[]): Block =>
   newBlock(ctx, COLUMN, {}, children ?? [newBlock(ctx, PARAGRAPH)])
 
+const isEmptyText = (n: BlockNode): boolean => n.type === PARAGRAPH && fieldValue(n, 'content').text === ''
+
 // ---------------------------------------------------------------------------
 // Columns
 
@@ -53,12 +55,40 @@ export function setRatio(ctx: StructureContext, id: string, ratio: Ratio): Chang
   else if (kids.length > want) {
     const keep = kids[want - 1]!
     const extra = kids.slice(want)
-    const moved = extra.flatMap((c) => d.kids(c).filter((k) => !(d.node(k).type === PARAGRAPH && fieldValue(d.node(k), 'content').text === '')))
+    const moved = extra.flatMap((c) => d.kids(c).filter((k) => !isEmptyText(d.node(k))))
     d.move(moved, keep, d.kids(keep).length)
     d.remove(extra)
   }
   d.set(id, { ratio })
   return d.done(ctx.selection, { announce: ctx.strings.changedTo(ctx.strings.blockNames[COLUMNS] ?? COLUMNS) })
+}
+
+/** An empty column at the end, four at most, and the equal ratio for the new count. The caret goes into it. */
+export function addColumn(ctx: StructureContext, id: string): Change | null {
+  const d = new Draft(ctx)
+  if (!d.has(id) || d.node(id).type !== COLUMNS) return null
+  const count = d.kids(id).length
+  if (count >= 4) return null
+  const col = column(ctx)
+  d.insert(id, count, [col])
+  d.set(id, { ratio: ratioFor(count + 1) })
+  return d.done(caret(col.children![0]!.id, 'content', 0), { announce: ctx.strings.columnAdded })
+}
+
+/** The parts of every column, in reading order, take the place of the columns. Empty texts go unless nothing else is left. */
+export function takeColumnsApart(ctx: StructureContext, id: string): Change | null {
+  const d = new Draft(ctx)
+  if (!d.has(id) || d.node(id).type !== COLUMNS) return null
+  const parent = d.parent(id)
+  const all = d.kids(id).flatMap((c) => d.kids(c))
+  const kept = all.filter((k) => !isEmptyText(d.node(k)))
+  const parts = kept.length > 0 ? kept : all.slice(0, 1)
+  if (!parts.every((k) => canHold(d, parent, d.node(k).type))) return null
+  d.move(parts, parent, d.index(id))
+  d.remove([id])
+  cleanup(d, parent)
+  const stop = parts[0] === undefined ? undefined : stopsIn(d.now(null), parts[0])[0]
+  return d.done(stop ? stopEdge(d, stop, 'start') : ctx.selection, { announce: ctx.strings.columnsApart })
 }
 
 export const columnsEditing: BlockEditing = {
@@ -78,6 +108,7 @@ export const columnEditing: BlockEditing = {
   isolating: true,
   keepsChild: true,
   frame: true,
+  sideBySide: true,
   title: name(COLUMN),
 }
 
@@ -103,6 +134,7 @@ export const groupEditing: BlockEditing = {
   name: GROUP,
   fields: [],
   keepsChild: true,
+  exitOnEmptyEnter: true,
   frame: true,
   title: name(GROUP),
   inserter: [item(GROUP, { ink: ['M6 4h84v40H6z'], accent: ['M14 13h50M14 21h60M14 29h40'] }, ['group', 'section', 'box', 'panel', 'container', 'aside'],
@@ -116,6 +148,7 @@ export const detailsEditing: BlockEditing = {
   name: DETAILS,
   fields: [{ attr: 'summary', inputRules: false }],
   keepsChild: true,
+  exitOnEmptyEnter: true,
   enterInside: true,
   frame: true,
   title: name(DETAILS),

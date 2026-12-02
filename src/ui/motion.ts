@@ -22,29 +22,41 @@ export function animateNew(el: HTMLElement | null): void {
 /**
  * Moved parts glide to their new place (FLIP). `measure` before the change,
  * then `play` after the DOM has it. Only parts near the viewport are measured:
- * the rest would animate where nobody sees it.
+ * the rest would animate where nobody sees it. Parts inside containers are
+ * measured too, so a part dragged into another column glides there sideways.
  */
-export function measureParts(canvas: HTMLElement | null): Map<string, number> {
-  const out = new Map<string, number>()
+export function measureParts(canvas: HTMLElement | null): Map<string, DOMPoint> {
+  const out = new Map<string, DOMPoint>()
   if (!canvas || reducedMotion()) return out
   const view = canvas.ownerDocument.defaultView
   const hView = view?.innerHeight ?? 0
-  for (const el of canvas.querySelectorAll<HTMLElement>(':scope > [data-block]')) {
+  for (const el of canvas.querySelectorAll<HTMLElement>(PARTS)) {
     const r = el.getBoundingClientRect()
     if (r.bottom < -hView || r.top > 2 * hView) continue
-    out.set(el.dataset.block!, r.top)
+    out.set(el.dataset.block!, new DOMPoint(r.left, r.top))
   }
   return out
 }
 
-export function playParts(canvas: HTMLElement | null, before: Map<string, number>): void {
+// Top-level parts and the parts of columns, groups and fold-outs; not list items or table cells.
+const PARTS = ':scope > [data-block], .pz-column > [data-block], .pz-group > [data-block], .pz-details-body > [data-block]'
+
+export function playParts(canvas: HTMLElement | null, before: Map<string, DOMPoint>): void {
   if (!canvas || before.size === 0) return
-  for (const el of canvas.querySelectorAll<HTMLElement>(':scope > [data-block]')) {
+  // A part inside a gliding container already moves with it: it glides only by the rest.
+  const moved = new Map<HTMLElement, DOMPoint>()
+  for (const el of canvas.querySelectorAll<HTMLElement>(PARTS)) {
     const was = before.get(el.dataset.block!)
     if (was === undefined) continue
-    const dy = was - el.getBoundingClientRect().top
-    if (Math.abs(dy) < 1) continue
+    const r = el.getBoundingClientRect()
+    let dx = was.x - r.left, dy = was.y - r.top
+    for (let up = el.parentElement?.closest<HTMLElement>('[data-block]'); up && canvas.contains(up); up = up.parentElement?.closest<HTMLElement>('[data-block]')) {
+      const by = moved.get(up)
+      if (by) { dx -= by.x; dy -= by.y }
+    }
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue
+    moved.set(el, new DOMPoint(dx, dy))
     // While a part glides it stays above the parts it passes.
-    el.animate([{ transform: `translateY(${dy}px)`, zIndex: 7, position: 'relative' }, { transform: 'none', zIndex: 7, position: 'relative' }], { duration: 420, easing: EASE })
+    el.animate([{ transform: `translate(${String(dx)}px, ${String(dy)}px)`, zIndex: 7, position: 'relative' }, { transform: 'none', zIndex: 7, position: 'relative' }], { duration: 420, easing: EASE })
   }
 }

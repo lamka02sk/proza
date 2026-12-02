@@ -2,6 +2,55 @@
 
 Proza follows [semantic versioning](https://semver.org). The public API is what [`docs/api/report.md`](docs/api/report.md) lists. Stored documents carry their own version and always load in later releases.
 
+## 0.1.3 (2026-12-02)
+
+### Interface
+
+- `a11y.inline` (`a11y-inline` on `<proza-editor>`, decision 0024): the checker's problems are marked in the text while writing. Their words are highlighted, a part whose problem has no words (a picture without a description) is outlined, and each part with problems has a red badge with their number on its top edge, towards its end, filled for an error and a ring for a warning, pulsing so it is not missed (reduced motion stills it); a click opens the check panel at that part's first problem. Off by default.
+- The format bar at a bare caret steps aside while the pointer is over another part, as a container's bar does, so the part above stays clickable.
+- A long tip or message in the status line wraps onto a second line instead of being cut off. The find bar and the status line share one sticky foot.
+- The part tools sit closer to the text: the start gutter is 56px instead of 60px, and the stems 14px from the text instead of 20px.
+- The format bar offers every format that applies to selected words: Colour (the palette's text colours and highlight), and in More, keyboard key, Abbreviation… and Language…, which open a field in the bar like Link. Language suggests languages by their names in the interface language and sets the direction for right-to-left ones. A host still decides what is offered through its preset's `formats`.
+- `FormatTarget` has `setFormat()` and `removeFormat()`.
+- Text around pictures (decision 0022): a picture part's options have Text around it (None, Left, Right). The picture takes at most half the column, the text and headings flow beside it, and in a narrow column it takes a line of its own. The `float` support and the inline picture's `float` attribute render as `pz-float-start` and `pz-float-end`, or as inline styles in legacy output. Imported floats become `float` instead of alignment.
+- Pictures in text (decision 0023): a click on one (or Shift and an arrow over it) opens a panel by it: its description, the side the text runs beside it, link, replace, make it a picture part when it stands alone in its paragraph, remove. More formatting has Picture in text…: from the library, an upload or a web address, at the start of the part, floating at the end of the line, asking for its description. The check's Go to opens the panel at the description.
+- The format bar shows whenever a text has the caret, at the top left of the part; with nothing selected its actions apply to the whole part, and the caret stays. Typing hides it until the pointer moves. Keyboard shortcuts still act at the caret.
+- `.pz-content` lays out its parts in normal flow instead of a grid, so text can flow around a floated picture; wide and full parts keep their width. A host stylesheet that sets `grid-column` on its children no longer has an effect.
+- Long palettes: the text colour menu shows more than eight colours as a grid of swatches, with the name of the one under the pointer or focus below it; arrows move by row and column, and typing a name jumps to it. In part options the colours are one tab stop, with arrows between them and the name beside the label.
+- In WebKit, typing a letter in the Colour or More menu no longer replaces the selected words.
+- Menus and popovers of the status line open over the format bar instead of under it.
+- The format bar at a bare caret sits above the whole part, whichever of its fields has the caret: a list item, a quote's citation, a caption, a fold-out's title or a table cell. It was above that field.
+
+### Working inside containers
+
+- Enter on an empty last line leaves a group or a fold-out, as it leaves a quote. Columns are not left by Enter.
+- Move up and Move down (keys, part options, list view) step out of a group, a fold-out or the columns at their edge, and from one column into the next; the announcement names the container. The Move buttons are off exactly when the part cannot move.
+- A click below a short column's text or on a group's padding puts the caret in the text inside; the gap between columns still selects the columns.
+- Turn into Group makes a panel, as the add menu's group does. A group is not offered around one group, nor columns around one set of columns.
+- The tools follow the part at any depth: with the caret in a column, a group or a fold-out, the stems, the plus and the wash are beside the text there, and the plus adds inside its container. Inside a container the stems alone open the options (the settings button would cover the neighbouring column); Alt+F10 reaches them. The last part of a container has a plus; only the last part of the document does not.
+- The tools and the faint wash under the pointer follow the part under it, in a column too. The stems run along selected parts inside any container.
+- The part options open on the part; their path reads from the outermost block down to it, and they stay on a part that Move takes out of its container.
+- `addColumn` and `takeColumnsApart` for the columns' tools; `Strings` gains `movedOut`, `movedInto`, `columnAdded` and `columnsApart`.
+- A bar on columns and groups: a small inverted bar over the container's start corner while the selection is inside it (under it when the container is the first part), one Tab stop after the text and first for Alt+F10. Columns: the five ratios (the current one pressed), Add column (off at four, saying why), Take apart. Group: Plain, Panel, Outline, Take apart. Its name selects the container whole, so Delete, the stems and the options act on it. The nearest container wins: a group in a column shows the group's bar, a table in a column its cell bar. Over the part above, the bar steps aside so that part stays clickable, as the cell bar does over another cell.
+- The Columns options have Add column and Take apart too, the path for assistive technology that does not use the bar.
+- A column's Move buttons read Move left and Move right, swapped in right-to-left text, in the part options and the list view. `BlockEditing.sideBySide` marks a block whose siblings run along the line; `UiStrings` gains `moveLeft`, `moveRight` and, in `layout`, `tools`, `selectWhole`, `addColumn`, `addColumnLimit` and `columnsApart`.
+- At rest a column that holds only an empty text shows a faint dashed frame in the canvas (never in output). While you are in the columns they show as faint fills instead of lines, which crossed the stems.
+- Text in a plain group starts where the text around it starts, as on the page.
+- Dragging a part by its stems works at any depth, into and out of columns, groups and fold-outs. What is under the pointer decides: the innermost container there that takes the part, then the nearest gap in it; the drop line spans that container (a column's width, or the text column outside). Within 10 px of the outer edge of the columns or a group, and in the gap between columns, the line is the one outside, before or after them. A column or group holding only an empty text is framed whole and the part takes the place of that text. A part is never dropped into itself; where nothing takes it no line shows and the release does nothing. Escape during the drag puts the part back.
+- The carried part follows the pointer sideways too, kept inside the editor, so a part as wide as the text moves only up and down; the drop line draws above it, and the plus and settings button hide while it is carried. The drop is one Undo step, keeps the caret in the part (or selects it), and is announced with the container's name when it changes container. Moved parts inside containers glide to their new place as top-level parts do, sideways too.
+- `moveBlocksTo` (the list view's Move to and dragging) takes an empty column's lone text away as the move keys do, and announces `movedInto` or `movedOut` when the container changes.
+
+### Fixed
+
+- B and I on the format bar showed as bordered tiles: the Special characters panel's class matched them.
+- The device preview menu listed its choices on one line.
+- Add and the starters stay under the text when the text column is narrower than the editor: in the device preview and the expanded editor.
+- The stems and part tools stay beside the part after it moves (they stayed at its old place) and when the device preview switches on or off.
+
+### Accessibility check
+
+- A picture inside text without a description is an error (`alt-missing-inline`), so `a11y.onSave: 'block'` stops it. An empty `alt` counts as missing: a picture in text has no decorative choice, and imported `alt=""` is as often an editor's default as a decision.
+
 ## 0.1.2 (2026-11-23)
 
 ### Legacy HTML

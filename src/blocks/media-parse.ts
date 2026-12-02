@@ -6,7 +6,9 @@
  * allowed provider, any other frame stays a link.
  */
 import type { ParseContext, ParseRule } from '../import/rules'
+import { parseStyle } from '../model/css'
 import { embedFor, pageFor } from '../model/embeds'
+import { floatStyle } from '../render/render'
 import type { RichTextValue } from '../model/richtext'
 import { RATIOS, decodeName } from './media'
 
@@ -100,6 +102,22 @@ function figureImage(el: Element): Element | null {
   return imgs.length === 1 && !el.querySelector('video, audio, iframe') ? imgs[0]! : null
 }
 
+/**
+ * Legacy HTML: a float in a picture's own style is the part's float, so its option shows it and None
+ * takes it away. What Proza writes with a float goes too, so its own output reads back unchanged.
+ */
+function legacyFloat(attrs: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  const style = typeof attrs.htmlStyle === 'string' ? parseStyle(attrs.htmlStyle) : null
+  const side = style?.get('float')?.trim().toLowerCase()
+  if (!style || (side !== 'left' && side !== 'right')) return attrs
+  const rtl = attrs.dir === 'rtl'
+  const float = (side === 'left') !== rtl ? 'start' : 'end'
+  style.delete('float')
+  for (const [prop, value] of parseStyle(floatStyle(float, rtl).join('; '))) if (style.get(prop)?.replace(/\s+/g, ' ').trim() === value) style.delete(prop)
+  const left = [...style].map(([p, v]) => `${p}: ${v}`).join('; ')
+  return { ...Object.fromEntries(Object.entries(attrs).filter(([k]) => k !== 'htmlStyle')), float, ...(left !== '' ? { htmlStyle: left } : {}) }
+}
+
 export const imageParse: readonly ParseRule[] = [
   {
     selector: 'figure.pz-image',
@@ -107,7 +125,7 @@ export const imageParse: readonly ParseRule[] = [
     parse: (el, ctx) => {
       const img = el.querySelector('img')
       if (!img) return null
-      return { attrs: { ...ctx.supports(el), ...picture(img, ctx, { width: cls(el, 'pz-width-') ?? 'l', caption: caption(ctx, el) }) } }
+      return { attrs: { ...legacyFloat(ctx.supports(el)), ...picture(img, ctx, { width: cls(el, 'pz-width-') ?? 'l', caption: caption(ctx, el) }) } }
     },
   },
   {
@@ -116,7 +134,7 @@ export const imageParse: readonly ParseRule[] = [
     parse: (el, ctx) => {
       const img = figureImage(el)
       if (!img) return null
-      return { attrs: { ...ctx.supports(el), ...ctx.imageLayout(img), ...picture(img, ctx, { caption: caption(ctx, el) }) } }
+      return { attrs: { ...legacyFloat(ctx.supports(el)), ...ctx.imageLayout(img), ...picture(img, ctx, { caption: caption(ctx, el) }) } }
     },
   },
   {

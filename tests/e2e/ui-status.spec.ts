@@ -125,3 +125,20 @@ test('device preview narrows the text column to a tablet or a phone; expand puts
   await tools(page).getByRole('button', { name: 'Back to normal size' }).click()
   await expect.poll(() => page.evaluate(() => document.querySelector('#editor')!.shadowRoot!.querySelector('.ed')!.matches(':popover-open'))).toBe(false)
 })
+
+test('a menu of the status line opens over the format bubble, not under it', async ({ page }) => {
+  await open(page, [para('one two three four five six seven eight nine ten eleven twelve thirteen', 'a')])
+  const text = 'one two three four five six seven eight nine ten eleven twelve thirteen'
+  await caret(page, 'a', text.length - 8, text.length)
+  const bubble = page.getByRole('toolbar', { name: 'Format the selected words' })
+  await expect(bubble).toBeVisible()
+  await tools(page).getByRole('button', { name: 'Help' }).click()
+  const menu = page.getByRole('dialog', { name: 'Help' })
+  await expect(menu).toBeVisible()
+  await expect(bubble).toBeVisible()
+  const a = (await bubble.boundingBox())!, b = (await menu.boundingBox())!
+  const x = (Math.max(a.x, b.x) + Math.min(a.x + a.width, b.x + b.width)) / 2
+  const y = (Math.max(a.y, b.y) + Math.min(a.y + a.height, b.y + b.height)) / 2
+  expect(x > Math.max(a.x, b.x) && y > Math.max(a.y, b.y), 'the menu overlaps the bubble').toBe(true)
+  expect(await menu.evaluate((m, [px, py]) => m.contains((m.getRootNode() as ShadowRoot | Document).elementFromPoint(px!, py!)), [x, y])).toBe(true)
+})

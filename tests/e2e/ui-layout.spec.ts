@@ -15,7 +15,8 @@ const columns = (ratio: string, ...texts: string[]): Raw => ({
 })
 const html = (page: Page): Promise<string> => page.evaluate(() => window.__editor!.editor.getHTML())
 const options = (page: Page) => page.getByRole('dialog', { name: /^Options for this part/ })
-const openOptions = (page: Page) => page.locator('.gut:not(.is-hover) .cfg').click()
+// The stems: inside a container they are the whole tool set (decision 0021).
+const openOptions = (page: Page) => page.locator('.gut:not(.is-hover) .legs').click()
 
 async function add(page: Page, name: string): Promise<void> {
   await page.keyboard.type(`/${name}`)
@@ -60,6 +61,24 @@ test('columns stack on a phone, first column on top; side by side on a tablet', 
   await preview.click()
   await page.getByRole('menuitemradio', { name: /Tablet/ }).click()
   await expect.poll(tracks).toBe(2)
+})
+
+test('Add stays under the text when the text column is narrower than the editor', async ({ page }) => {
+  await open(page, [para('one', 'a')])
+  await caret(page, 'a', 0)
+  const under = (): Promise<void> => expect.poll(async () => {
+    const text = (await page.locator('[data-block="a"] [data-field]').boundingBox())!, plus = (await page.locator('.plus-chip').boundingBox())!
+    return Math.round(plus.x - text.x)
+  }).toBe(0)
+  await under()
+  const preview = page.getByRole('toolbar', { name: 'Editor tools' }).getByRole('button', { name: 'Device preview' })
+  await preview.click()
+  await page.getByRole('menuitemradio', { name: /Phone/ }).click()
+  await under()
+  await preview.click()
+  await page.getByRole('menuitemradio', { name: /Editor width/ }).click()
+  await page.getByRole('button', { name: /^Expand/ }).click()
+  await under()
 })
 
 test('a group: its look and meaning in the options, taken apart again', async ({ page }) => {
@@ -145,5 +164,10 @@ test('the layout sample passes axe in light and dark', async ({ page }) => {
     await page.locator('[data-block="b1p"] [data-field]').click()
     const results = await new AxeBuilder({ page }).include('#editor').analyze()
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    // With the caret in a column: the part's tools are the stems alone, beside the text there.
+    await page.locator('[data-block="cp2"] [data-field]').click()
+    await expect(page.locator('.gut:not(.is-hover) [data-pz-legs="cp2"]')).toBeVisible()
+    const inColumn = await new AxeBuilder({ page }).include('#editor').analyze()
+    expect(inColumn.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   }
 })

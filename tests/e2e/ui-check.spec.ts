@@ -1,7 +1,8 @@
 /**
  * The accessibility checker: the count on the status
  * line's button, the panel by keyboard, marks in the text, going to a problem,
- * repairs as one undo step, `validate()` for the host and `a11y.onSave`.
+ * repairs as one undo step, `validate()` for the host, `a11y.onSave` and the
+ * marks while writing (`a11y.inline`).
  */
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
@@ -23,8 +24,11 @@ const table = { id: 't', type: 'core/table', attrs: { caption: rich('Prices') },
   { id: 'r2', type: 'core/table-row', attrs: {}, children: [cell('b1', 'Tea'), cell('b2', '2 €')] },
 ] }
 const picture = { id: 'img', type: 'core/image', attrs: { src: '/brand/logo.svg' } }
+const badges = (page: Page) => root(page).locator('.ck-badge')
 
 test('the button counts the problems; the panel lists them by group, moves by arrows and marks their text', async ({ page }) => {
+  // The axe scan below must not catch the status line's message mid fade.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page, [heading('Intro', 2, 'h'), link('Click here'), table, heading('Deep', 4, 'h4')])
   await expect(button(page)).toHaveAccessibleName('Accessibility check: 3 problems')
   await expect(button(page).locator('.count')).toHaveText('3')
@@ -88,6 +92,18 @@ test('a picture without a description: Go to it selects the picture and opens it
   await expect(root(page).locator('.pop-blk')).toBeVisible()
 })
 
+test('a picture in text without a description: Go to it opens its panel at the description', async ({ page }) => {
+  await open(page, [{ id: 'p', type: 'core/paragraph', attrs: { content: rich('See \uFFFC here.', [{ type: 'image', start: 4, end: 5, attrs: { src: '/png/favicon-48.png', alt: '' } }]) } }])
+  await button(page).click()
+  await expect(rows(page).first()).toContainText('Picture in text without a description')
+  await panel(page).getByRole('button', { name: 'Go to it' }).click()
+  const description = page.getByRole('dialog', { name: 'Picture in text' }).getByRole('textbox', { name: /^Description/ })
+  await expect(description).toBeFocused()
+  await page.keyboard.type('Logo of the village')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => page.evaluate(() => window.__editor!.editor.check().map((f) => f.rule))).toEqual([])
+})
+
 test('Alt+Shift+A opens the check (Ctrl+Option+A on a Mac); it is in keyboard help', async ({ page }) => {
   await open(page, [para('Fine text.', 'p')])
   await caret(page, 'p', 0)
@@ -136,4 +152,47 @@ test('a form does not submit while block finds errors; once they are fixed it do
   await page.evaluate(() => { window.__forms!.textarea.editor.setAttrs('img', { decorative: true }) })
   await page.locator('#submit').click()
   expect(await page.evaluate(() => Object.keys(window.__forms!.sent()))).toContain('body')
+})
+
+test('a11y.inline marks the problems while writing: a badge beside each part, its words, an outline where there are none', async ({ page }) => {
+  await open(page, [heading('Intro', 2, 'h'), link('Click here'), heading('Deep', 4, 'h4'), picture], '?a11y-inline')
+  await expect(badges(page)).toHaveCount(3)
+  await expect(root(page).locator('[data-pz-marks="img"]')).toHaveClass(/is-error/)
+  await expect(root(page).locator('[data-pz-marks="lk"]')).toHaveClass(/is-warning/)
+  await expect(root(page).locator('[data-pz-marks="lk"]')).toHaveText('1')
+  expect(await highlighted(page, 'pz-check')).toEqual(['Click here'])
+  // No words to mark: the skipped heading (a warning) and the picture (an error) are outlined.
+  await expect(root(page).locator('.ck-area')).toHaveCount(2)
+  await expect(root(page).locator('.ck-area.is-error')).toHaveCount(1)
+  // On the part's top edge towards its end, clear of the plus on the bottom corner; out of the accessibility tree and the Tab order.
+  const part = (await root(page).locator('[data-block="lk"]').boundingBox())!
+  const badge = (await root(page).locator('[data-pz-marks="lk"]').boundingBox())!
+  expect(badge.x + badge.width).toBeLessThanOrEqual(part.x + part.width)
+  expect(badge.x + badge.width).toBeGreaterThan(part.x + part.width - 40)
+  expect(badge.y).toBeLessThan(part.y)
+  expect(badge.y + badge.height).toBeGreaterThan(part.y)
+  await caret(page, 'lk', 2)
+  const plus = (await root(page).locator('[data-pz-plus="lk"]').boundingBox())!
+  expect(plus.y >= badge.y + badge.height || plus.x >= badge.x + badge.width).toBe(true)
+  await expect(root(page).locator('.ck-marks')).toHaveAttribute('aria-hidden', 'true')
+  await expect(root(page).locator('[data-pz-marks="lk"]')).toHaveAttribute('tabindex', '-1')
+  // The badge opens the panel at the part's first problem; the marks stay after it closes.
+  await root(page).locator('[data-pz-marks="lk"]').click()
+  await expect(rows(page).filter({ hasText: 'does not say where it goes' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(panel(page)).toBeHidden()
+  expect(await highlighted(page, 'pz-check')).toEqual(['Click here'])
+  // Better words: after the pause the mark goes.
+  await caret(page, 'lk', 0, 10)
+  await page.keyboard.type('Tea prices')
+  await expect(root(page).locator('[data-pz-marks="lk"]')).toHaveCount(0)
+  await expect(badges(page)).toHaveCount(2)
+  expect(await highlighted(page, 'pz-check')).toEqual([])
+})
+
+test('without a11y.inline nothing is marked in the text until the panel opens', async ({ page }) => {
+  await open(page, [link('Click here'), picture])
+  await expect(button(page).locator('.count')).toHaveText('2')
+  await expect(root(page).locator('.ck-marks, .ck-badge, .ck-area')).toHaveCount(0)
+  expect(await highlighted(page, 'pz-check')).toEqual([])
 })

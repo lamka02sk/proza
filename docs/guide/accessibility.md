@@ -13,7 +13,7 @@ Proza aims at WCAG 2.2 AA for the editor and for its default output, and at ATAG
 ## For hosts
 
 - **Name the editor.** A `<label for>` on the textarea or `<proza-editor>`, or `label` in the options.
-- **Decide what saving does.** `a11y.onSave: 'warn'` (default) saves and says how many errors are left; `'block'` keeps a form from submitting while the checker finds errors. `editor.validate()` gives the same problems in words for your own checks.
+- **Decide what saving does.** `a11y.onSave: 'warn'` (default) saves and says how many errors are left; `'block'` keeps a form from submitting while the checker finds errors. `editor.validate()` gives the same problems in words for your own checks. `a11y.inline: true` marks the problems in the text while the author writes, not only in the check panel.
 - **Keep your theme readable.** Custom colours must keep the contrast the defaults have (see [theming](theming.md)).
 - **Set the page language.** The editor can mark passages in another language; the page's own `lang` is yours.
 - **Do not trap the editor.** It is a form field: no modal around it, no `role="application"` on an ancestor, no keyboard shortcuts on the page that take its keys.
