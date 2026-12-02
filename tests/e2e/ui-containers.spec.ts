@@ -539,9 +539,9 @@ test('a part dropped on an empty column takes the place of its empty text', asyn
   // The column shows itself as the target: framed whole, no line.
   await expect(page.locator('.droparea')).toBeVisible()
   await expect(dropline(page)).toBeHidden()
-  const area = (await page.locator('.droparea').boundingBox())!, col = await box(page, 'col1')
-  across(area, col)
-  expect(Math.abs(area.y - col.y)).toBeLessThanOrEqual(1)
+  // The column glides up as the part is carried away; the frame is where it lands. Slow engines (WebKit in CI) are still gliding.
+  await expect.poll(async () => Math.abs((await page.locator('.droparea').boundingBox())!.y - (await box(page, 'col1')).y)).toBeLessThanOrEqual(1)
+  across((await page.locator('.droparea').boundingBox())!, await box(page, 'col1'))
   await page.mouse.up()
   expect(await outline(page)).toEqual(['columns', '  column', '    paragraph: Left', '  column', '    paragraph: Moving'])
   await expectCanonical(page)

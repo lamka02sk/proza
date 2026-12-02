@@ -136,10 +136,17 @@ export class BlockParser {
     return this.#st.legacy !== null && RAW.has(el.localName) && this.#schemas.has(RAW_HTML)
   }
 
+  /**
+   * Whitespace that is layout of the source, never text. Legacy HTML keeps a no-break space: it is the
+   * source's spacing (an empty cell or line written as `&nbsp;`), as it keeps an empty paragraph of one.
+   */
+  #layout(text: string): boolean {
+    return this.#st.legacy !== null ? !/[^\t\n\r\f ]/.test(text) : text.trim() === ''
+  }
+
   /** Inline content between blocks: one paragraph. */
   #loose(run: readonly Node[], scope: Scope): RawBlock[] {
-    // Whitespace between blocks is layout of the source, never text.
-    if (run.every((n) => n.nodeType === 3 && (n as Text).data.replaceAll('\uFFFC', '').trim() === '')) return []
+    if (run.every((n) => n.nodeType === 3 && this.#layout((n as Text).data.replaceAll('\uFFFC', '')))) return []
     this.#st.sizes = new Map()
     const content = this.#reader.read(run, this.#inherit(scope.inline, scope.lang))
     if (content.text === '') return []
@@ -223,7 +230,7 @@ export class BlockParser {
       part.removeAttribute('id')
       for (const n of run) part.append(n.cloneNode(true))
       run = []
-      if (part.textContent.trim() === '' && !part.querySelector('img, br')) return
+      if (this.#layout(part.textContent) && !part.querySelector('img, br')) return
       for (const b of this.#apply(part, bound, scope, depth) ?? []) out.push(b)
     }
     for (const c of [...el.childNodes]) {

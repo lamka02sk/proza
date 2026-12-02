@@ -85,6 +85,16 @@ test('without the policy nothing changes', async ({ page }) => {
   expect(r.html).toBe('<p class="pz-text-center pz-color-blue">Blue</p>')
 })
 
+test('a no-break space alone in a table cell is kept, in a paragraph or not, and reads back the same', async ({ page }) => {
+  await harness(page)
+  // Found by the property below (seed -323372229): the bare space was taken for layout and dropped on the second read.
+  for (const input of ['<table><td><p>&nbsp;</p></td></table>', '<table><td>&nbsp;</td></table>']) {
+    const r = await run(page, input)
+    expect(r.html, input).toContain('<td>\u00a0</td>')
+    expect(r.again, input).toBe(r.html)
+  }
+})
+
 test('legacy import of any HTML is valid and reads back the same', async ({ page }) => {
   await harness(page)
   const failures = await page.evaluate(() => window.__import!.legacyProperties(400))
