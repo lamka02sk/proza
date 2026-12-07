@@ -29,9 +29,9 @@ import { galleryTransforms, imageTransforms } from './transforms'
 import { defineBlock } from './define'
 import { mediaParse } from './media-parse'
 import { AUDIO, EMBED, FILE, FRAME, GALLERY, IMAGE, VIDEO, audio, decodeName, embed, file, fileType, frame, gallery, image, video } from './media'
-import { httpsHost } from '../model/legacy'
+import { frameHost } from '../model/legacy'
 import { EMBED_FRAME } from '../render/sanitize'
-import { AudioInspector, EmbedInspector, FileInspector, GalleryInspector, ImageInspector, VideoInspector } from './media-inspector'
+import { AudioInspector, EmbedInspector, FileInspector, FrameInspector, GalleryInspector, ImageInspector, VideoInspector } from './media-inspector'
 
 const props = {
   id: { type: String, required: true },
@@ -579,7 +579,7 @@ const FrameEdit = defineComponent({
       const id = (k: string): string => `${n.id}-frame-${k}`
       const sandbox = editor.legacy?.frame(src)
       const head = h('div', { class: 'pz-html-head' }, [
-        h('span', { class: 'pz-frame-name' }, [h('strong', null, editor.strings.blockNames[FRAME] ?? FRAME), src !== '' ? h('span', { class: 'pz-frame-host' }, httpsHost(src) ?? src) : null]),
+        h('span', { class: 'pz-frame-name' }, [h('strong', null, editor.strings.blockNames[FRAME] ?? FRAME), src !== '' ? h('span', { class: 'pz-frame-host' }, frameHost(src) ?? src) : null]),
         allowed ? h('button', {
           type: 'button', class: ['btn', 'btn-s', 'btn-line', preview.value && 'is-on'], tabindex: tab, 'aria-pressed': preview.value ? 'true' : 'false',
           onClick: () => { preview.value = !preview.value },
@@ -600,7 +600,7 @@ const FrameEdit = defineComponent({
               onInput: (e: Event) => { address.value = (e.target as HTMLInputElement).value },
               onChange: save,
             }),
-            h('p', { class: ['hint', src !== '' && !allowed && 'is-error'], id: id('hint') }, src !== '' && !allowed ? t.frameNotAllowed : t.frameSites(sites())),
+            h('p', { class: ['hint', src !== '' && !allowed && 'is-error'], id: id('hint') }, src !== '' && !allowed ? t.frameNotAllowed : editor.legacy?.anySite ? t.frameAnySite : t.frameSites(sites())),
             h('label', { class: 'lab', for: id('title') }, t.frameTitle),
             h('input', {
               id: id('title'), class: 'field', type: 'text', tabindex: tab, value: title.value,
@@ -616,10 +616,11 @@ const FrameEdit = defineComponent({
 
 const frameEditing: BlockEditing = {
   name: FRAME,
+  labelled: true,
   offByDefault: true,
   fields: [],
   title: name(FRAME),
-  label: (n, s) => s.blockLabel(s.blockNames[FRAME] ?? FRAME, excerpt(str(n, 'title')) || (httpsHost(str(n, 'src')) ?? '')),
+  label: (n, s) => s.blockLabel(s.blockNames[FRAME] ?? FRAME, excerpt(str(n, 'title')) || (frameHost(str(n, 'src')) ?? '')),
   inserter: [mediaItem(FRAME, { ink: ['M6 4h84v40H6z', 'M6 12h84'], accent: ['M16 20h30v16H16z', 'M54 20h26M54 28h20'] }, ['iframe', 'frame', 'map', 'form', 'calendar'])],
 }
 
@@ -634,5 +635,5 @@ export const mediaBlockDefinitions: readonly BlockDefinition[] = [
   join(audio, audioEditing, AudioEdit, AudioInspector),
   join(embed, embedEditing, EmbedEdit, EmbedInspector),
   join(file, fileEditing, FileEdit, FileInspector),
-  defineBlock({ ...frame, ...frameEditing, edit: FrameEdit, a11y: checksFor(FRAME), parse: mediaParse[FRAME] ?? [] }),
+  join(frame, frameEditing, FrameEdit, FrameInspector),
 ]

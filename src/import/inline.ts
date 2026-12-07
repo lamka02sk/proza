@@ -5,7 +5,7 @@
  * the registry knows come out; validation checks their attributes again.
  */
 import { type LegacyRules, cleanStyle, joinStyle, keepClasses } from '../model/legacy'
-import { type FormatRange, type FormatRegistry, type Mark, type RichTextValue, OBJECT_CHAR, attrsKey, normalize } from '../model/richtext'
+import { type FormatRange, type FormatRegistry, type Mark, type RichTextValue, OBJECT_CHAR, attrsKey, linkRel, normalize } from '../model/richtext'
 import { safeUrl } from '../model/url'
 import type { ImportSource, Reporter } from './report'
 import { type PaletteEntry, boldness, firstFamily, fontElementSizePx, fontSizePx, isDefaultInk, isMonospace, nearestColor, parseColor, parseStyle } from './style'
@@ -307,12 +307,23 @@ export class InlineReader {
         if (href === null || href.trim() === '') break
         const safe = safeUrl(href)
         if (safe === null) { st.report.add('link', href.slice(0, 40)); break }
-        const attrs: Record<string, string> = el.getAttribute('target') === '_blank' ? { href: safe, target: '_blank' } : { href: safe }
+        const target = (el.getAttribute('target') ?? '').trim().toLowerCase()
+        // A named window (`_new`, ChatGPT's) is a new one too in legacy HTML; `_self`, `_parent` and `_top` stay in the page.
+        const blank = target === '_blank' || (lg !== null && target !== '' && !['_self', '_parent', '_top'].includes(target))
+        const attrs: Record<string, string> = blank ? { href: safe, target: '_blank' } : { href: safe }
         if (lg) {
           const title = el.getAttribute('title')
           const cls = this.#hostClasses(el)
+          // Links to this one keep landing: `name` becomes `id`.
+          const id = (el.getAttribute('id') ?? el.getAttribute('name') ?? '').trim()
+          // `noopener` is written again wherever a link opens a new window: stored, it would only make the part differ.
+          const rel = linkRel(el.getAttribute('rel') ?? '', false).split(' ').filter((r) => !(blank && r === 'noopener')).join(' ')
+          const label = el.getAttribute('aria-label')?.trim() ?? ''
           if (title) attrs.title = title
           if (cls !== '') attrs.class = cls
+          if (/^[A-Za-z][\w:.-]{0,99}$/.test(id)) attrs.id = id
+          if (rel !== '') attrs.rel = rel
+          if (label !== '') attrs['aria-label'] = label
         }
         add('link', attrs)
         break

@@ -197,10 +197,11 @@ createEditor({
 })
 ```
 
-- HTML content and the source view keep the inline styles and classes the policy names, boxes with them (`<div class="note">`), named anchors, icons (`<i class="icon icon-file">`), link titles and classes, empty lines, table borders and column widths, and frames of the listed sites (and of the embed providers, as written). Pasted content is still converted to clean parts.
+- HTML content and the source view keep the inline styles and classes the policy names, boxes with them (`<div class="note">`, `<article class="a">`), named anchors, icons (`<i class="icon icon-file">`), link titles, classes, ids and `rel`, `aria-label` on parts and links, numbers of list items (`<li value>`), every id, empty lines, table borders and column widths, and frames of the listed sites with their `scrolling` and `loading` (and of the embed providers, as written). A link's `name` becomes its `id`, and a `target` other than `_self`, `_parent` and `_top` becomes `_blank`. Pasted content is still converted to clean parts.
+- `frames: [{ host: '*', sandbox: false }]` keeps every site's frames, at `https:`, `http:` or `//` addresses as written, without a sandbox. List only the sites you trust when you can.
 - `getHTML()` writes plain HTML: no Proza class where a style says the same; alignment, size and palette colours as inline styles.
 - `styles` defaults to `LEGACY_STYLES` (how text and boxes look, nothing that takes an element out of the flow). `classes` defaults to every class. A listed frame gets `FRAME_SANDBOX` unless its entry says otherwise; `sandbox: false` gives it none.
-- Kept look shows in the editor; the interface has no controls for free colours or sizes.
+- Kept look shows in the editor; the interface has no controls for free colours or sizes. It does offer a Label for screen readers on boxes, tables, frames and links, and No scrollbar on frames.
 
 Check a store before switching: load each record and compare. `htmlLosses` counts equivalent markup (`<b>` and `<strong>`, `<font color>` and `style="color"`) as kept:
 

@@ -54,7 +54,8 @@ export class BlockParser {
   readonly #reader: InlineReader
   readonly #consumed = new Set<Element>()
   readonly #referenced: ReadonlySet<string>
-  readonly #anchors = new Set<string>()
+  /** Ids given out, with the element each came from: a rule that read an element and then let it go leaves its id to it. */
+  readonly #anchors = new Map<string, Element>()
   /** Pending uploads; a block's `media` is an index here. */
   readonly pending: PendingFile[] = []
   #media: number | undefined
@@ -194,7 +195,15 @@ export class BlockParser {
     if (this.#st.legacy && RAW.has(tag) && this.#schemas.has(RAW_HTML)) return this.#raw(el)
     if (REPORTED_DROP.has(tag)) { this.#st.report.add('element', tag); return [] }
     if (tag === 'details' || tag === 'fieldset' || tag === 'form') this.#st.report.add('structure', tag)
-    return this.#blocks([...el.childNodes], this.#scope(el, scope), depth + 1)
+    const out = this.#blocks([...el.childNodes], this.#scope(el, scope), depth + 1)
+    // Legacy HTML: an unwrapped box's id goes to its first part (`<div id>` read as a paragraph), so links to it still land.
+    const first = out[0]
+    const schema = first ? this.#schemas.get(first.type) : undefined
+    if (this.#st.legacy && el.id && first && schema && 'anchor' in attrSpecs(schema) && !first.attrs.anchor) {
+      const anchor = this.#anchor(el, true)
+      if (anchor) out[0] = { ...first, attrs: { ...first.attrs, anchor } }
+    }
+    return out
   }
 
   /**
@@ -359,12 +368,14 @@ export class BlockParser {
     return out
   }
 
-  #anchor(el: Element): string {
+  /** The element's id as a part's anchor, once per document; `reclaim` takes back one a rule read from it and then let go. */
+  #anchor(el: Element, reclaim = false): string {
     const id = el.id || (el.localName === 'a' ? el.getAttribute('name') ?? '' : '')
-    if (!/^[A-Za-z][\w-]{0,99}$/.test(id) || this.#anchors.has(id)) return ''
+    const owner = this.#anchors.get(id)
+    if (!/^[A-Za-z][\w-]{0,99}$/.test(id) || (owner !== undefined && !(reclaim && owner === el))) return ''
     // Legacy HTML keeps every id: other pages may link to it.
     if (!this.#st.exact && !this.#st.legacy && !this.#referenced.has(id)) return ''
-    this.#anchors.add(id)
+    this.#anchors.set(id, el)
     return id
   }
 
@@ -403,6 +414,8 @@ export class BlockParser {
       const kept = this.#kept(el)
       if (kept.style !== '') out.htmlStyle = kept.style
       if (kept.className !== '') out.htmlClass = kept.className
+      const label = el.getAttribute('aria-label')?.trim() ?? ''
+      if (label !== '') out.ariaLabel = label
     } else if (!st.exact && !/^(?:li|ul|ol|menu)$/.test(el.localName)) {
       for (const prop of ['margin-left', 'padding-left', 'text-indent', 'margin-inline-start', 'padding-inline-start']) {
         const len = style.get(prop) ? parseLength(style.get(prop)!) : null

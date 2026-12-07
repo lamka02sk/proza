@@ -1,6 +1,6 @@
 {
   "name": "@lamka02sk/proza",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Block-based WYSIWYG editor, written from scratch.",
   "keywords": [
     "editor",

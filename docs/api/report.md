@@ -69,6 +69,7 @@ interface BlockEditing {
     tidy?(tree: Tree, id: string): readonly Operation[] | null;
     readonly frame?: boolean;
     readonly sideBySide?: boolean;
+    readonly labelled?: boolean;
     enterEmpty?(ctx: StructureContext, id: string): Change | null;
     backspaceAtStart?(ctx: StructureContext, id: string): Change | null;
     indent?(ctx: StructureContext, id: string): Change | null;
@@ -436,9 +437,7 @@ interface FormatTarget {
     toggleFormat(mark: Mark): void;
     setFormat(mark: Mark): void;
     removeFormat(type: string): void;
-    setLink(href: string | null, options?: {
-        newWindow?: boolean;
-    }): void;
+    setLink(href: string | null, options?: LinkOptions): void;
     clearFormatting(): void;
     selectionRects(): DOMRect[];
 }
@@ -499,6 +498,10 @@ interface LegacyPolicy {
         readonly name: string;
         readonly color: string;
     }[];
+}
+interface LinkOptions {
+    readonly newWindow?: boolean;
+    readonly label?: string;
 }
 type LinkSearch = (query: string, options: {
     readonly signal: AbortSignal;
@@ -777,6 +780,8 @@ interface UiStrings {
     readonly anchor: string;
     readonly anchorHint: string;
     readonly anchorInvalid: string;
+    readonly ariaLabel: string;
+    readonly ariaLabelHint: string;
     readonly language: string;
     readonly languageHint: string;
     readonly languageInvalid: string;
@@ -1127,6 +1132,9 @@ interface UiStrings {
     readonly frameSaved: string;
     frameSites(sites: string): string;
     readonly frameNotAllowed: string;
+    readonly frameAnySite: string;
+    readonly frameNoScroll: string;
+    readonly frameNoScrollHint: string;
     readonly style: string;
     readonly styleDefault: string;
     readonly styleSet: (name: string) => string;
@@ -1695,6 +1703,7 @@ interface BlockEditing {
     tidy?(tree: Tree, id: string): readonly Operation[] | null;
     readonly frame?: boolean;
     readonly sideBySide?: boolean;
+    readonly labelled?: boolean;
     enterEmpty?(ctx: StructureContext, id: string): Change | null;
     backspaceAtStart?(ctx: StructureContext, id: string): Change | null;
     indent?(ctx: StructureContext, id: string): Change | null;
@@ -2202,9 +2211,7 @@ class RichTextField {
     toggleFormat(mark: Mark): void;
     setFormat(input: Mark): void;
     removeFormat(type: string): void;
-    setLink(href: string | null, options?: {
-        newWindow?: boolean;
-    }): void;
+    setLink(href: string | null, options?: LinkOptions): void;
     clearFormatting(): void;
     insertText(text: string, origin?: ChangeOrigin): void;
     insertObject(input: Mark): void;
@@ -2238,6 +2245,11 @@ interface Address {
     readonly hostname: string;
     readonly pathname: string;
     param(name: string): string | null;
+}
+// model/richtext.d.ts
+interface LinkOptions {
+    readonly newWindow?: boolean;
+    readonly label?: string;
 }
 // editor/editor.d.ts
 type ImportOrigin = 'paste' | 'drop' | 'load' | 'source' | 'docx';
@@ -2342,6 +2354,8 @@ interface UiStrings {
     readonly anchor: string;
     readonly anchorHint: string;
     readonly anchorInvalid: string;
+    readonly ariaLabel: string;
+    readonly ariaLabelHint: string;
     readonly language: string;
     readonly languageHint: string;
     readonly languageInvalid: string;
@@ -2692,6 +2706,9 @@ interface UiStrings {
     readonly frameSaved: string;
     frameSites(sites: string): string;
     readonly frameNotAllowed: string;
+    readonly frameAnySite: string;
+    readonly frameNoScroll: string;
+    readonly frameNoScrollHint: string;
     readonly style: string;
     readonly styleDefault: string;
     readonly styleSet: (name: string) => string;

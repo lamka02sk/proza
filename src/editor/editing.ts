@@ -158,6 +158,11 @@ export interface BlockEditing {
    * Move down are named Move left and Move right, by the text direction.
    */
   readonly sideBySide?: boolean
+  /**
+   * A name for screen readers means something on its element (a box, a table, a frame): with a
+   * legacy policy its options offer one (`ariaLabel`, decision 0025).
+   */
+  readonly labelled?: boolean
   /** Enter in the empty main text, before the default (a list item outdents). Null falls through. */
   enterEmpty?(ctx: StructureContext, id: string): Change | null
   /** Backspace at the start of the main text, before the default (a list item outdents). Null falls through. */

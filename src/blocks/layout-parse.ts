@@ -27,13 +27,13 @@ export const layoutParse: Readonly<Record<string, readonly ParseRule[]>> = {
     const inner = el.querySelector(':scope > .wp-block-group__inner-container') ?? el
     return { attrs: { ...ctx.supports(el), tag, look: classValue(el, 'pz-look-', ['panel', 'line']) ?? (el.classList.contains('has-background') ? 'panel' : '') }, children: inner.childNodes }
   } }, {
-    // Legacy HTML (decision 0020): a box with the host's class or style is a group, not just its content.
+    // Legacy HTML (decision 0020): a box with the host's class, a style or a name for screen readers is a group, not just its content.
     selector: 'div, section, article, aside',
     priority: 10,
     parse: (el, ctx) => {
       if (!ctx.legacy) return null
       const supports = ctx.supports(el)
-      if (!supports.htmlClass && !supports.htmlStyle) return null
+      if (!supports.htmlClass && !supports.htmlStyle && !supports.ariaLabel) return null
       const bare = ![...el.childNodes].some((n) => ctx.blockish(n))
       return { attrs: { ...supports, tag: el.localName === 'div' ? 'div' : el.localName, ...(bare ? { bare: true } : {}) }, children: el.childNodes }
     },

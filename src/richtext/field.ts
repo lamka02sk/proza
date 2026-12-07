@@ -15,9 +15,9 @@
  */
 import {
   OBJECT_CHAR, applyFormat, checkFormatAttrs, defaultFormats, deleteRange, dropOrphanObjects, formatRangeAt, formatTypeGate, inheritedMarks,
-  insertObject as insertObjectValue, isFormatActive, marked, marksAt, marksEqual, findChange, normalize, objectAt,
+  insertObject as insertObjectValue, isFormatActive, linkAttrs, marked, marksAt, marksEqual, findChange, normalize, objectAt,
   removeAllFormats, removeFormat, replace, setObjectAttrs, slice, split, toggleFormat as toggleFormatValue, toggleMark,
-  typingMarks, type FormatAttrs, type FormatRange, type FormatRegistry, type Mark, type RichTextValue,
+  typingMarks, type FormatAttrs, type FormatRange, type FormatRegistry, type LinkOptions, type Mark, type RichTextValue,
 } from '../model/richtext'
 import {
   linkify, matchAutolink, matchBlockRuleOnEnter, matchBlockRuleOnSpace, matchInlineRule, type BlockRuleMatch,
@@ -429,11 +429,11 @@ export class RichTextField {
    * Set (`href`) or remove (null) a link over the selection. With a collapsed
    * caret in a link, the whole link changes. Unsafe addresses are refused.
    */
-  setLink(href: string | null, options: { newWindow?: boolean } = {}): void {
+  setLink(href: string | null, options: LinkOptions = {}): void {
     if (href === null) { this.removeFormat('link'); return }
     const safe = safeUrl(href)
     if (safe === null || safe === '') return
-    this.setFormat({ type: 'link', attrs: options.newWindow ? { href: safe, target: '_blank' } : { href: safe } })
+    this.setFormat({ type: 'link', attrs: linkAttrs(this.formatAt('link')?.attrs, safe, options) })
   }
 
   clearFormatting(): void {

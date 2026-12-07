@@ -2,6 +2,22 @@
 
 Proza follows [semantic versioning](https://semver.org). The public API is what [`docs/api/report.md`](docs/api/report.md) lists. Stored documents carry their own version and always load in later releases.
 
+## 0.1.4 (2026-12-07)
+
+### Legacy HTML (decision 0025)
+
+- `frames` takes `*` for every site: `legacy: { frames: [{ host: '*', sandbox: false }] }` keeps any frame a frame, without a sandbox. A listed site's frame stays a frame at an `http:` or protocol-relative (`//`) address too, written as it was. Without a new entry nothing changes. The frame part's hint then says any site can be embedded instead of listing them.
+- Frames keep `scrolling` and `loading`; the frame part's options have No scrollbar (`scrolling="no"`).
+- A numbered list's item keeps its own number (`<li value="5">`).
+- A link keeps its `id`, and its `name` becomes its `id`, so links to it still land. A `<div id>` read as a paragraph gives its id to the paragraph.
+- `<article>` renders: a group with the `article` tag threw `Element <article> is not allowed` in `render()`, with or without a policy. With a class, a style or a name for screen readers it stays an `article`; without them it unwraps like `header`. Import and output of any HTML is checked not to throw.
+- `aria-label` is kept on parts (sections, boxes, tables, frames) and links: every part has the common attribute `ariaLabel`, the legacy link format `aria-label`. In a legacy editor, part options (More) and the link field have Label for screen readers.
+- A link's `target` other than `_self`, `_parent` and `_top` (ChatGPT's `_new`) becomes `_blank`; its `rel` is kept (without `opener`), with `noopener` added when it opens a new window.
+- The link field keeps the rest of the link it edits: changing the address no longer drops a legacy link's title, classes, id or `rel`. `setLink()` takes `label` besides `newWindow` (`LinkOptions`).
+- `htmlLosses` counts the equivalents: `name` and `id` of a link, a named window and `_blank`, each `rel` token, an id on whichever element has it.
+- The initial bundle budget is 216 kB (measured 215.3 kB).
+- New: `BlockEditing.labelled`, `UiStrings` `ariaLabel`, `ariaLabelHint`, `frameAnySite`, `frameNoScroll` and `frameNoScrollHint`, `LinkOptions`, `LegacyFrame.host` `*`.
+
 ## 0.1.3 (2026-12-02)
 
 ### Interface

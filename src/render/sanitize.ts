@@ -118,7 +118,10 @@ export interface LegacySanitizerPolicy {
   /** Class tokens that stay besides `pz-*` (an entry ending in `*` is a prefix); `class` tokens must match `classToken`. */
   readonly classes: readonly string[]
   readonly classToken: string
-  /** Frames from these hosts stay (`*.` matches subdomains), with this `sandbox`; null means none. */
+  /**
+   * Frames from these hosts stay (`*.` matches subdomains, `*` every host), with this `sandbox`; null means none.
+   * The address is `https:`, `http:` or protocol-relative (`//`).
+   */
   readonly frames: readonly { readonly host: string; readonly sandbox: string | null }[]
 }
 

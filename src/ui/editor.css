@@ -553,6 +553,7 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
 .bubble .btn:hover { background: var(--on-hover); }
 .bubble .btn.is-on, .bubble .btn-add { background: var(--accent); color: #121214; }
 .bubble .field { inline-size: 210px; block-size: 32px; box-shadow: none; }
+.bubble .field-aux { inline-size: 150px; }
 .bubble :focus-visible { outline-color: var(--accent); }
 .bubble .sep { background: var(--on-hover); }
 .bubble-error { position: absolute; inset-block-start: calc(100% + 6px); inset-inline-start: 0; max-inline-size: 300px; padding: 6px 10px; border-radius: 8px; background: var(--page); color: var(--danger); box-shadow: 0 0 0 1px var(--line), var(--shadow); font-size: 13px; font-weight: 600; }
@@ -808,6 +809,10 @@ textarea.field { block-size: auto; padding: 8px 10px; resize: vertical; }
   .bubble .btn { block-size: 40px; }
   .bubble .btn-icon { inline-size: 42px; }
   .bubble .field { inline-size: 170px; block-size: 40px; }
+  /* The address takes a row of its own, the label for screen readers shares the next with the buttons, so the bar fits the width. */
+  .bubble.is-linking:has(.field-aux) { flex-wrap: wrap; inline-size: min(400px, calc(100cqw - 16px)); row-gap: 3px; }
+  .bubble.is-linking:has(.field-aux) .field { flex: 1 0 100%; }
+  .bubble.is-linking:has(.field-aux) .field-aux { flex: 1 1 0; min-inline-size: 0; }
   .work { --gut: 50px; }
   .pz-canvas { padding: 12px 14px 18px; padding-inline: calc(var(--gut) + 10px) 14px; font-size: 16px; }
   .appender, .starter { padding-inline: calc(var(--gut) + 10px) 14px; }

@@ -80,6 +80,39 @@ describe('legacy output', () => {
     expect(render(d, coreRegistry, { formats })).toBe('<p><a href="https://maps.example.org/e">Map</a></p>\n<p><a href="https://other.example/e">Other</a></p>')
   })
 
+  it('every site\'s frames stay frames with * listed, as written, without a sandbox when the host says so', () => {
+    const any: LegacyPolicy = { frames: [{ host: '*', sandbox: false }] }
+    const frame = (src: string, more: Record<string, unknown> = {}) => doc({ type: 'core/frame', attrs: { src, width: '640', height: '480', ...more } })
+    expect(out(frame('https://drive.google.com/file/x'), any)).toBe('<iframe src="https://drive.google.com/file/x" width="640" height="480"></iframe>')
+    expect(out(frame('//www.youtube.com/embed/x'), any)).toBe('<iframe src="//www.youtube.com/embed/x" width="640" height="480"></iframe>')
+    expect(out(frame('http://cams.example.sk/live'), any)).toBe('<iframe src="http://cams.example.sk/live" width="640" height="480"></iframe>')
+    // A listed site's frame at an http: or protocol-relative address stays a frame too; without the policy every one is a link.
+    expect(out(frame('//maps.example.org/e'))).toContain('<iframe src="//maps.example.org/e"')
+    expect(render(frame('https://drive.google.com/file/x'), coreRegistry, { formats })).toBe('<p><a href="https://drive.google.com/file/x">https://drive.google.com/file/x</a></p>')
+    // scrolling and loading are kept; scrolling only where legacy output may have it.
+    expect(out(frame('https://www.youtube.com/embed/x', { scrolling: 'no', loading: 'lazy' }), any)).toBe('<iframe src="https://www.youtube.com/embed/x" width="640" height="480" scrolling="no" loading="lazy"></iframe>')
+  })
+
+  it('a numbered list item keeps its own number', () => {
+    const item = (text: string, value = '') => ({ type: 'core/list-item', attrs: { content: rich(text), value } })
+    const d = doc({ type: 'core/list', attrs: { style: 'number', start: 3 }, children: [item('a', '5'), item('b')] })
+    expect(out(d)).toBe('<ol start="3"><li value="5">a</li><li>b</li></ol>')
+    expect(render(d, coreRegistry, { formats })).toBe('<ol start="3"><li value="5">a</li><li>b</li></ol>')
+  })
+
+  it('an article group renders, and names for screen readers are kept on parts and links', () => {
+    const d = doc(
+      { type: 'core/group', attrs: { tag: 'article', htmlClass: 'a' }, children: [{ type: 'core/paragraph', attrs: { content: rich('x') } }] },
+      { type: 'core/group', attrs: { tag: 'section', htmlClass: 'perex', ariaLabel: 'Perex' }, children: [{ type: 'core/paragraph', attrs: { content: rich('x') } }] },
+      { type: 'core/paragraph', attrs: { content: rich('x', [{ type: 'link', start: 0, end: 1, attrs: { href: '#dole', id: 'hore', 'aria-label': 'Popis', rel: 'nofollow', target: '_blank' } }]) } },
+    )
+    expect(out(d)).toBe([
+      '<article class="a"><p>x</p></article>',
+      '<section class="perex" aria-label="Perex"><p>x</p></section>',
+      '<p><a href="#dole" target="_blank" id="hore" rel="nofollow noopener" aria-label="Popis">x</a></p>',
+    ].join('\n'))
+  })
+
   it('drops Proza\'s classes that plain HTML reads back without', () => {
     const d = doc({ type: 'core/quote', attrs: { citation: rich('Me') }, children: [{ type: 'core/paragraph', attrs: { content: rich('Q') } }] },
       { type: 'core/image', attrs: { src: '/a.jpg', alt: 'A', width: 'm', imgStyle: 'float: left', htmlClass: 'image' } })

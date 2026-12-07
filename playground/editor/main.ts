@@ -157,7 +157,8 @@ const proza = createEditor({
   ...(params.has('plugin') ? { plugins: [demoPlugin] } : {}),
   ...(params.has('justify') ? { justify: true } : {}),
   // Legacy HTML (decision 0020): styles and classes kept, frames of a map site allowed.
-  ...(params.has('legacy') ? { legacy: { frames: ['maps.example.org'] } } : {}),
+  // `?legacy=any`: every site's frames stay frames, without a sandbox.
+  ...(params.has('legacy') ? { legacy: { frames: params.get('legacy') === 'any' ? [{ host: '*', sandbox: false as const }] : ['maps.example.org'] } } : {}),
   // `?onsave=block`: the checker keeps the text from saving while errors remain.
   // Problems marked while writing: on for people trying the page; tests (WebDriver) ask with `?a11y-inline`.
   a11y: { ...(params.get('onsave') === 'block' ? { onSave: 'block' as const } : {}), inline: params.has('a11y-inline') || !navigator.webdriver },

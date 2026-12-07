@@ -73,8 +73,8 @@ export const group = defineSchema({
   supports: { anchor: true, language: true, bleed: true },
   render: (b, ctx) => {
     const common: Readonly<Record<string, unknown>> = b.attrs
-    const own = (typeof common.htmlClass === 'string' && common.htmlClass !== '') || (typeof common.htmlStyle === 'string' && common.htmlStyle !== '')
-    // A legacy group with the host's class or style is the host's element; it reads back by them, without Proza's.
+    const own = ['htmlClass', 'htmlStyle', 'ariaLabel'].some((k) => typeof common[k] === 'string' && common[k] !== '')
+    // A legacy group with the host's class, style or name for screen readers is the host's element; it reads back by them, without Proza's.
     const cls = ctx.legacy && own ? null : b.attrs.look === '' ? 'pz-group' : `pz-group pz-look-${b.attrs.look}`
     const only = b.children?.length === 1 ? b.children[0] : undefined
     const plain = ctx.legacy && b.attrs.bare && only?.type === 'core/paragraph' && Object.entries(only.attrs).every(([key, value]) => key === 'content' || value === '')

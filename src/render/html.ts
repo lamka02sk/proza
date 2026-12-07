@@ -49,7 +49,7 @@ export const ALLOWED: ReadonlyMap<string, ReadonlySet<string>> = new Map(Object.
   del: ['cite', 'datetime'], ins: ['cite', 'datetime'], time: ['datetime'],
   a: ['href', 'target', 'rel', 'hreflang', 'download'],
   label: [], input: ['type', 'checked', 'disabled'],
-  details: ['open'], summary: [], section: [], aside: [], nav: [],
+  details: ['open'], summary: [], section: [], article: [], aside: [], nav: [],
   table: [], caption: [], tbody: [], tr: [], td: ['colspan', 'rowspan'], th: ['colspan', 'rowspan', 'scope'],
   img: ['src', 'alt', 'width', 'height', 'loading', 'decoding', 'srcset', 'sizes'],
   video: ['src', 'poster', 'controls', 'preload', 'width', 'height', 'playsinline'],
@@ -87,7 +87,7 @@ export const LEGACY_ELEMENTS: ReadonlyMap<string, ReadonlySet<string>> = new Map
 
 /** Attributes legacy output adds to elements already allowed. `style` is allowed on every element. */
 export const LEGACY_ATTRS: ReadonlyMap<string, ReadonlySet<string>> = new Map(Object.entries({
-  a: ['name'], table: ['border', 'cellpadding', 'cellspacing'], iframe: ['frameborder'],
+  a: ['name'], table: ['border', 'cellpadding', 'cellspacing'], iframe: ['frameborder', 'scrolling'],
 }).map(([tag, attrs]) => [tag, new Set(attrs)]))
 
 let output: OutputProfile | null = null

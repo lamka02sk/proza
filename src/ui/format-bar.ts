@@ -52,6 +52,8 @@ export const FormatBar = defineComponent({
     const url = ref('')
     const urlError = ref(false)
     const newWindow = ref(false)
+    // Legacy HTML (decision 0025): a link may carry a name for screen readers.
+    const linkLabel = ref('')
     // Link search (`links`): the host's pages and the parts of this text with an anchor.
     const found = ref<readonly LinkSuggestion[]>([])
     const searching = ref(false)
@@ -293,6 +295,7 @@ export const FormatBar = defineComponent({
       url.value = typeof href === 'string' ? href : ''
       urlError.value = false
       newWindow.value = markFor('link')?.attrs?.target === '_blank'
+      linkLabel.value = markFor('link')?.attrs?.['aria-label'] ?? ''
       found.value = []
       activeLink.value = -1
       ui.linking.value = true
@@ -320,7 +323,7 @@ export const FormatBar = defineComponent({
           one.insertText(words)
           one.setSelection({ anchor: at, focus: at + words.length })
         }
-        f.setLink(href, { newWindow: newWindow.value })
+        f.setLink(href, { newWindow: newWindow.value, ...(editor.legacy ? { label: linkLabel.value } : {}) })
       }, 'link')
       closeLink(true)
     }
@@ -412,6 +415,14 @@ export const FormatBar = defineComponent({
               }
             },
           }),
+          editor.legacy ? h('input', {
+            class: 'field field-aux', type: 'text', 'aria-label': t.ariaLabel, placeholder: t.ariaLabel, value: linkLabel.value, autocomplete: 'off',
+            onInput: (e: Event) => { linkLabel.value = (e.target as HTMLInputElement).value },
+            onKeydown: (e: KeyboardEvent) => {
+              if (e.key === 'Enter') { e.preventDefault(); applyLink() }
+              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeLink(true) }
+            },
+          }) : null,
           h('button', { type: 'button', class: ['btn', 'btn-icon', newWindow.value && 'is-on'], 'aria-pressed': newWindow.value ? 'true' : 'false', 'aria-label': t.newWindow, title: `${t.newWindow}. ${t.newWindowHint}`, onClick: () => { newWindow.value = !newWindow.value } }, icon('external')),
           h('button', { type: 'button', class: 'btn btn-add', onClick: () => { applyLink() } }, linked ? t.saveLink : t.addLink),
           linked ? h('button', { type: 'button', class: 'btn btn-icon', 'aria-label': t.removeLink, title: t.removeLink, onClick: () => { withField((ff) => { ff.setLink(null) }, 'link'); closeLink(true) } }, icon('trash')) : null,

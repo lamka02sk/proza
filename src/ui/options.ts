@@ -223,7 +223,9 @@ export const PartOptions = defineComponent({
           h('p', { class: 'hint', id: bleedHint }, t.bleedHint),
         ]))
       }
-      const rare = 'anchor' in attrs || 'lang' in attrs || ui.locking
+      // Legacy HTML: a name for screen readers where it means something, or wherever the source gave one.
+      const labelled = editor.legacy !== null && (def?.labelled === true || (typeof attrs.ariaLabel === 'string' && attrs.ariaLabel !== ''))
+      const rare = 'anchor' in attrs || 'lang' in attrs || ui.locking || labelled
       if (rare) {
         rows.push(h('button', {
           type: 'button', class: 'btn btn-more', 'aria-expanded': more.value ? 'true' : 'false', 'aria-controls': moreId,
@@ -234,6 +236,10 @@ export const PartOptions = defineComponent({
             label: t.anchor, hint: t.anchorHint, value: attrs.anchor as string,
             validate: (v: string) => (v === '' || ANCHOR.test(v) ? null : t.anchorInvalid),
             onCommit: (v: string) => { editor.setAttrs(partId, { anchor: v }) },
+          }) : null,
+          labelled ? h(TextInput, {
+            label: t.ariaLabel, hint: t.ariaLabelHint, value: attrs.ariaLabel as string,
+            onCommit: (v: string) => { editor.setAttrs(partId, { ariaLabel: v.trim() }) },
           }) : null,
           'lang' in attrs ? h(TextInput, {
             label: t.language, hint: t.languageHint, value: attrs.lang as string,

@@ -50,7 +50,7 @@ export type { EditorSelection } from './editor/selection'
 export { Autosave, type AutosaveOptions, type FoundDraft } from './editor/autosave'
 
 export type { ColorPreset, InspectorPanel, LinkSearch, LinkSuggestion, Pattern, StyleVariant, ToolbarItem } from './ui/context'
-export type { FormatAttrRule, FormatSpec, Mark, RichTextValue } from './model/richtext'
+export type { FormatAttrRule, FormatSpec, LinkOptions, Mark, RichTextValue } from './model/richtext'
 export { type EmbedProvider, registerEmbedProvider } from './model/embeds'
 export type { BlockDefinition, Preset } from './editor/editing'
 export { ATTACHMENT_RESULT, type Attachment, type AttachmentRequest, type MediaKind, type RequestAttachment, type UploadAdapter, type UploadContext, type UploadEvent, type UploadResult, type UploadSource } from './editor/upload'

@@ -140,7 +140,11 @@ export function legacyFormats(base: FormatRegistry = defaultFormats): FormatRegi
     const s = out.get(type)
     if (s) out.set(type, { ...s, attrs: { ...s.attrs, ...attrs } })
   }
-  extend('link', { title: { kind: 'text', maxLength: 1_000 }, class: { kind: 'classes' } })
+  // `id` keeps links to the link working; `rel` keeps the source's (`nofollow`); `aria-label` names it for screen readers.
+  extend('link', {
+    title: { kind: 'text', maxLength: 1_000 }, class: { kind: 'classes' }, id: { kind: 'name' },
+    rel: { kind: 'text', maxLength: 200 }, 'aria-label': { kind: 'text', maxLength: 1_000 },
+  })
   extend('image', { title: { kind: 'text', maxLength: 1_000 }, class: { kind: 'classes' }, style: { kind: 'style' } })
   for (const s of LEGACY_FORMATS) if (!out.has(s.type)) out.set(s.type, s)
   return out
@@ -214,9 +218,42 @@ export function formatAttrs(spec: FormatSpec, range: FormatRange): Record<string
     else if (rule.kind === 'classes') classes.push(v)
     else attrs[name] = v
   }
-  // A page opened in a new window must not reach back through window.opener.
-  if (spec.tag === 'a' && attrs.target === '_blank') attrs.rel = 'noopener'
+  if (spec.tag === 'a' && (attrs.rel !== undefined || attrs.target === '_blank')) {
+    const rel = linkRel(attrs.rel, attrs.target === '_blank')
+    if (rel === '') delete attrs.rel
+    else attrs.rel = rel
+  }
   return classes.length > 0 ? { class: classes.join(' '), ...attrs } : attrs
+}
+
+/**
+ * A link's `rel`: its own tokens, without `opener`, and `noopener` added when it opens a new
+ * window, so the page there cannot reach back through `window.opener`.
+ */
+export function linkRel(rel: string | undefined, newWindow: boolean): string {
+  const tokens = (rel ?? '').toLowerCase().split(/\s+/).filter((t) => t !== '' && t !== 'opener' && /^[a-z0-9-]{1,40}$/.test(t))
+  if (newWindow) tokens.push('noopener')
+  return [...new Set(tokens)].join(' ')
+}
+
+/** What the link field sets: the address, a new window, and a name for screen readers (empty removes it). */
+export interface LinkOptions {
+  readonly newWindow?: boolean
+  readonly label?: string
+}
+
+/**
+ * A link's attributes after the link field: the address and the window as chosen, the rest of
+ * the link it edits (a legacy title, classes, id, rel) kept; `label` sets `aria-label`.
+ */
+export function linkAttrs(old: Readonly<Record<string, string>> | undefined, href: string, options: LinkOptions = {}): Record<string, string> {
+  const { 'aria-label': label, ...rest } = old ?? {}
+  const out: Record<string, string> = { ...rest, href }
+  if (options.newWindow === true) out.target = '_blank'
+  else delete out.target
+  const named = options.label === undefined ? label ?? '' : options.label.trim()
+  if (named !== '') out['aria-label'] = named
+  return out
 }
 
 /**

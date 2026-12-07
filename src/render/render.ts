@@ -418,7 +418,9 @@ function wrapper(block: Block, ancestors: readonly Block[], extra: HtmlAttrs, ge
   }
   const extraClass = typeof extra.class === 'string' ? extra.class : null
   const id = str('anchor') ?? generated ?? null
-  if (!legacy) return { id, ...extra, class: cx(extraClass, ...supportClasses(block.attrs, ancestors.length === 0)), lang: str('lang'), dir: str('dir') }
+  // The author's name for screen readers wins over one the renderer gives.
+  const label = str('ariaLabel') ?? extra['aria-label'] ?? null
+  if (!legacy) return { id, ...extra, class: cx(extraClass, ...supportClasses(block.attrs, ancestors.length === 0)), lang: str('lang'), dir: str('dir'), 'aria-label': label }
   const { style, classes } = legacyLook(block, ancestors, legacy)
   const extraStyle = typeof extra.style === 'string' ? extra.style : null
   return {
@@ -426,6 +428,7 @@ function wrapper(block: Block, ancestors: readonly Block[], extra: HtmlAttrs, ge
     class: cx(extraClass, ...classes, keepClasses(str('htmlClass'), legacy.className)),
     lang: str('lang'), dir: str('dir'),
     style: [...style, extraStyle, cleanStyle(str('htmlStyle'), legacy.style)].filter((d) => d !== null && d !== '').join('; ') || null,
+    'aria-label': label,
   }
 }
 

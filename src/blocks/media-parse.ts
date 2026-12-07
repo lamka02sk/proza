@@ -74,6 +74,10 @@ function legacyFrame(el: Element, ctx: ParseContext): Record<string, unknown> | 
     return /^(?:[1-9]\d{0,4}|(?:100|[1-9]\d?)%)$/.test(v) ? v : /^[1-9]\d{0,4}px$/.test(v) ? v.slice(0, -2) : ''
   }
   const border = el.getAttribute('frameborder')?.trim() ?? ''
+  const word = (name: string, values: readonly string[]): string => {
+    const v = el.getAttribute(name)?.trim().toLowerCase() ?? ''
+    return values.includes(v) ? v : ''
+  }
   return {
     ...ctx.supports(el),
     src: ctx.url(src),
@@ -83,6 +87,8 @@ function legacyFrame(el: Element, ctx: ParseContext): Record<string, unknown> | 
     allow: el.getAttribute('allow') ?? '',
     allowFullscreen: el.hasAttribute('allowfullscreen'),
     frameBorder: border === '0' || border === '1' ? border : '',
+    scrolling: word('scrolling', ['yes', 'no', 'auto']),
+    loading: word('loading', ['lazy', 'eager']),
   }
 }
 

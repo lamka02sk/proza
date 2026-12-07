@@ -21,7 +21,7 @@ import { embedFor, isPlayerUrl } from '../model/embeds'
 import { type LegacyPolicy, type LegacyRules, legacyRules } from '../model/legacy'
 import { type History, emptyHistory, record, redo as redoHistory, transact, undo as undoHistory, type Origin, type Typing } from '../model/history'
 import { type Operation, applyOperations } from '../model/operations'
-import { type FormatRegistry, type Mark, type RichTextValue, defaultFormats, findChange, slice, deleteRange, replace as replaceText } from '../model/richtext'
+import { type FormatRegistry, type LinkOptions, type Mark, type RichTextValue, defaultFormats, linkAttrs, findChange, slice, deleteRange, replace as replaceText } from '../model/richtext'
 import { DOC_VERSION, attrSpecs, blockRegistry, serializeDoc, validateDoc, type StoredDoc, type ValidationIssue } from '../model/schema'
 import { type Block, type BlockNode, type ParentId, type Tree, EMPTY_TREE, blocksFromTree, childrenOf, createId as defaultCreateId, parentOf, subtreeIds, treeFromBlocks } from '../model/tree'
 import { type RenderRegistry, renderBlocks, renderLabels } from '../render/render'
@@ -194,7 +194,7 @@ export interface FormatTarget {
   /** Apply a format with attributes (a colour, a language, an abbreviation's full form), replacing that type's. */
   setFormat(mark: Mark): void
   removeFormat(type: string): void
-  setLink(href: string | null, options?: { newWindow?: boolean }): void
+  setLink(href: string | null, options?: LinkOptions): void
   clearFormatting(): void
   selectionRects(): DOMRect[]
 }
@@ -700,7 +700,7 @@ export class Editor implements CommandHost {
       setFormat: (mark) => { this.formatAcross({ set: mark }) },
       removeFormat: (type) => { this.formatAcross({ remove: type }) },
       setLink: (href, options = {}) => {
-        this.formatAcross(href === null ? { remove: 'link' } : { set: { type: 'link', attrs: options.newWindow ? { href, target: '_blank' } : { href } } })
+        this.formatAcross(href === null ? { remove: 'link' } : { set: { type: 'link', attrs: linkAttrs(marks().find((m) => m.type === 'link')?.attrs, href, options) } })
       },
       clearFormatting: () => { this.formatAcross('clear') },
       selectionRects: () => this.#acrossRects(),

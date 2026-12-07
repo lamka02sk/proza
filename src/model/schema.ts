@@ -117,12 +117,15 @@ const SUPPORT_ATTRS = {
  * - `variant`: a style the host defines for the type (TinyMCE `importcss`), the class `pz-style-<name>`.
  * - `htmlStyle` and `htmlClass`: the inline CSS and the host's classes of legacy HTML (decision 0020),
  *   rendered only when the host keeps legacy markup, through its policy.
+ * - `ariaLabel`: the part's name for screen readers (`aria-label`), as legacy HTML has it (decision 0025).
  */
 export const COMMON_ATTRS = {
   lock: { type: 'enum', values: ['', 'move', 'all'] },
   variant: { type: 'string', pattern: /^[a-z][a-z0-9-]{0,39}$/, maxLength: 40 },
   htmlStyle: { type: 'string', pattern: STYLE_PATTERN, maxLength: 2000 },
   htmlClass: { type: 'string', pattern: CLASS_LIST, maxLength: 2000 },
+  // eslint-disable-next-line no-control-regex -- control characters cannot be shown or round-tripped
+  ariaLabel: { type: 'string', pattern: /^[^\u0000-\u001f\u007f]*$/, maxLength: 1000 },
 } as const satisfies AttrSpecs
 
 /** Every attribute of a block type: the common ones, its own, and those its supports add. */

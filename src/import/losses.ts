@@ -34,7 +34,8 @@ const COUNTED = new Set([
 
 /** Attributes whose value is content. Presentational ones become styles first. */
 const VALUED = new Set(['href', 'src', 'alt', 'title', 'name', 'id', 'target', 'colspan', 'rowspan', 'start', 'type', 'lang', 'dir',
-  'width', 'height', 'border', 'cellpadding', 'cellspacing', 'allow', 'allowfullscreen', 'frameborder', 'scope', 'span', 'value', 'action', 'method'])
+  'width', 'height', 'border', 'cellpadding', 'cellspacing', 'allow', 'allowfullscreen', 'frameborder', 'scope', 'span', 'value', 'action', 'method',
+  'scrolling', 'loading', 'aria-label', 'rel'])
 
 /** Presentational attributes as the declarations they stand for. */
 const AS_STYLE: Readonly<Record<string, (v: string) => [string, string] | null>> = {
@@ -138,10 +139,29 @@ function features(html: string): { words: Bag; marks: Map<string, { kind: HtmlLo
     if (counted || text) mark('element', tag)
     for (const c of classes) mark('class', `${tag}.${c}`)
     for (const [k, v] of decls) mark('style', `${tag}{${k}: ${norm(v).replace(/\s*!important$/i, '')}}`)
+    const link = raw === 'a' && el.hasAttribute('href')
     for (const a of el.attributes) {
-      const name = a.name.toLowerCase()
+      let name = a.name.toLowerCase()
+      let value = norm(a.value)
       if (!VALUED.has(name) || (BOX_SIZE.has(raw) && (name === 'width' || name === 'height'))) continue
-      mark('attribute', `${tag}[${name}=${norm(a.value)}]`)
+      if (link && name === 'name') {
+        // A link's name is its id in output.
+        if (el.hasAttribute('id')) continue
+        name = 'id'
+      }
+      if (raw === 'a' && name === 'target') {
+        const t = value.toLowerCase()
+        // The page itself is where a link opens anyway; a named window is a new one.
+        if (t === '_self') continue
+        if (!['_blank', '_parent', '_top'].includes(t)) value = '_blank'
+      }
+      if (name === 'rel') {
+        // Each kind of link relation counts; `noopener` is added where needed and `opener` never kept.
+        for (const r of value.toLowerCase().split(' ')) if (r !== '' && r !== 'opener' && r !== 'noopener') mark('attribute', `${tag}[rel~=${r}]`)
+        continue
+      }
+      // An id is where links land, whichever element has it (`<div id>` read as a paragraph).
+      mark('attribute', name === 'id' ? `[id=${value}]` : `${tag}[${name}=${value}]`)
     }
   }
   return { words, marks }

@@ -224,3 +224,16 @@ export const FileInspector = defineComponent({
     }
   },
 })
+
+/** A frame of legacy HTML (decision 0025): whether it shows a scrollbar. */
+export const FrameInspector = defineComponent({
+  name: 'ProzaFrameInspector',
+  props,
+  setup(p) {
+    const r = useRows()
+    const hintId = useId()
+    return () => h('div', { class: 'insp' }, [
+      checkbox(r.t.frameNoScroll, str(p.node, 'scrolling') === 'no', (v) => { r.set(p.id, { scrolling: v ? 'no' : '' }) }, r.t.frameNoScrollHint, hintId),
+    ])
+  },
+})

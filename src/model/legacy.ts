@@ -10,7 +10,7 @@ import { safeUrl } from './url'
 
 /** A site whose frames stay frames (a map, a form, a calendar). */
 export interface LegacyFrame {
-  /** `maps.example.com`, or `*.example.com` for every subdomain of it. */
+  /** `maps.example.com`, `*.example.com` for every subdomain of it, or `*` for every site. */
   readonly host: string
   /** The frame's `sandbox`; `false` for none, for a frame that needs the whole browser. Default `FRAME_SANDBOX`. */
   readonly sandbox?: string | false
@@ -28,7 +28,10 @@ export interface LegacyPolicy {
    * (`mce-*`, `Mso*`, `Apple-*`) are never kept as the host's.
    */
   readonly classes?: readonly string[]
-  /** Sites whose frames stay frames, besides the embed providers' players. Only `https:` addresses. */
+  /**
+   * Sites whose frames stay frames, besides the embed providers' players; `*` for every site.
+   * A listed site's frame keeps its address as written: `https:`, `http:` or protocol-relative (`//`).
+   */
   readonly frames?: readonly (string | LegacyFrame)[]
   /**
    * The palette as values: a text colour or highlight chosen from it in the editor renders as
@@ -104,6 +107,8 @@ export interface LegacyRules {
   readonly className: (name: string) => boolean
   /** The sandbox of a frame from `src`: its value, null for none, undefined when the site is not listed. */
   readonly frame: (src: string) => string | null | undefined
+  /** Every site's frames stay frames (`*` among `frames`). */
+  readonly anySite: boolean
   /** The palette colour of a preset name. */
   readonly color: (name: string) => string | undefined
 }
@@ -121,6 +126,14 @@ const HOST = /^https:\/\/([a-z0-9.-]{1,253})(?::\d{1,5})?(?:[/?#]|$)/i
 export function httpsHost(src: string): string | null {
   const safe = safeUrl(src)
   return safe === null ? null : HOST.exec(safe)?.[1]?.toLowerCase() ?? null
+}
+
+const FRAME_HOST = /^(?:https?:)?\/\/([a-z0-9.-]{1,253})(?::\d{1,5})?(?:[/?#]|$)/i
+
+/** The host of an `https:`, `http:` or protocol-relative (`//`) address, lowercased; null for any other. */
+export function frameHost(src: string): string | null {
+  const safe = safeUrl(src)
+  return safe === null ? null : FRAME_HOST.exec(safe)?.[1]?.toLowerCase() ?? null
 }
 
 const compiled = new WeakMap<LegacyPolicy, LegacyRules>()
@@ -141,10 +154,11 @@ export function legacyRules(policy: LegacyPolicy | true): LegacyRules {
     style: (prop) => style(prop.toLowerCase()),
     published: (prop) => style(prop.toLowerCase()) || PROZA_STYLES.includes(prop.toLowerCase()),
     className: (name) => !FOREIGN_CLASS.test(name) && cls(name),
+    anySite: frames.some((f) => f.host === '*'),
     frame: (src) => {
-      const host = httpsHost(src)
+      const host = frameHost(src)
       if (host === null) return undefined
-      const found = frames.find((f) => (f.host.startsWith('*.') ? host.endsWith(f.host.slice(1)) : host === f.host))
+      const found = frames.find((f) => f.host === '*' || (f.host.startsWith('*.') ? host.endsWith(f.host.slice(1)) : host === f.host))
       return found ? found.sandbox : undefined
     },
     color: (name) => {

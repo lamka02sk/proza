@@ -57,6 +57,8 @@ export const listItem = defineBlock({
     content: { type: 'richtext' },
     /** Meaningful in a checklist only. */
     checked: { type: 'boolean' },
+    /** The item's own number in a numbered list (`<li value>`), from legacy HTML; the next items count on from it. */
+    value: { type: 'string', pattern: /^-?\d{1,9}$/, maxLength: 10, sparse: true },
   },
   children: { allowed: ['core/list'] },
   parent: ['core/list'],
@@ -67,7 +69,7 @@ export const listItem = defineBlock({
     const content = check
       ? h('label', null, h('input', { type: 'checkbox', disabled: true, checked: b.attrs.checked }), ' ', ctx.richText(b.attrs.content))
       : ctx.richText(b.attrs.content)
-    return h('li', ctx.wrapper(), content, ctx.children())
+    return h('li', ctx.wrapper({ value: b.attrs.value === '' || ctx.parent?.attrs.style !== 'number' ? null : b.attrs.value }), content, ctx.children())
   },
 })
 

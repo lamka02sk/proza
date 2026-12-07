@@ -18,7 +18,7 @@ import { build } from 'vite'
 const root = resolve(import.meta.dirname, '..')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 // Measured for 0.1.0: 206.3 kB (Vue and Reka UI included). The budget leaves room for fixes, not for a new dependency.
-const BUDGET = 215_000
+const BUDGET = 216_000
 let failed = false
 const fail = (msg) => { console.error(`✗ ${msg}`); failed = true }
 const ok = (msg) => { console.log(`✓ ${msg}`) }

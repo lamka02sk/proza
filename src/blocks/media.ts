@@ -227,6 +227,10 @@ export const frame = defineSchema({
     allow: { type: 'string', pattern: /^[\w\-;:/.'* ]*$/, maxLength: 500 },
     allowFullscreen: { type: 'boolean' },
     frameBorder: { type: 'enum', values: ['', '0', '1'] },
+    /** `no`: the frame shows no scrollbar (`scrolling`, which browsers still honour). */
+    scrolling: { type: 'string', pattern: /^(?:yes|no|auto)?$/, maxLength: 4, sparse: true },
+    /** `lazy`: the frame loads when it nears the screen. */
+    loading: { type: 'string', pattern: /^(?:lazy|eager)?$/, maxLength: 5, sparse: true },
   },
   supports: { anchor: true },
   render: (b, ctx) => {
@@ -242,6 +246,8 @@ export const frame = defineSchema({
       allow: a.allow === '' ? null : a.allow,
       allowfullscreen: a.allowFullscreen,
       ...(ctx.legacy && a.frameBorder !== '' ? { frameborder: a.frameBorder } : {}),
+      ...(ctx.legacy && a.scrolling !== '' ? { scrolling: a.scrolling } : {}),
+      loading: a.loading === '' ? null : a.loading,
       sandbox,
     }))
   },

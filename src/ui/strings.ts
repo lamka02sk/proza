@@ -74,6 +74,9 @@ export interface UiStrings {
   readonly anchor: string
   readonly anchorHint: string
   readonly anchorInvalid: string
+  /** A part's or a link's name for screen readers (`aria-label`), in legacy HTML. */
+  readonly ariaLabel: string
+  readonly ariaLabelHint: string
   readonly language: string
   readonly languageHint: string
   readonly languageInvalid: string
@@ -438,6 +441,10 @@ export interface UiStrings {
   /** Which sites a frame may come from: `sites` is a list in words. */
   frameSites(sites: string): string
   readonly frameNotAllowed: string
+  /** The hint of a frame part when the host lets every site's frames stay frames. */
+  readonly frameAnySite: string
+  readonly frameNoScroll: string
+  readonly frameNoScrollHint: string
   // Styles and locks
   readonly style: string
   readonly styleDefault: string

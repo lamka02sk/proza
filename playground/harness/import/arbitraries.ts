@@ -170,7 +170,8 @@ export function uniqueAnchors(blocks: GenBlock[]): GenBlock[] {
 
 const TAGS = ['p', 'div', 'span', 'b', 'i', 'u', 'em', 'strong', 'a', 'ul', 'ol', 'li', 'h1', 'h3', 'h7', 'table', 'tr', 'td', 'th', 'img', 'br',
   'blockquote', 'pre', 'code', 'font', 'o:p', 'sup', 'sub', 'figure', 'figcaption', 'iframe', 'video', 'script', 'style', 'svg', 'details',
-  'summary', 'hr', 'mark', 'center', 'label', 'input', 'select', 'del', 'ins', 'section', 'x-custom', 'v:shape', 'picture', 'source', 'dl', 'dt', 'dd']
+  'summary', 'hr', 'mark', 'center', 'label', 'input', 'select', 'del', 'ins', 'section', 'x-custom', 'v:shape', 'picture', 'source', 'dl', 'dt', 'dd',
+  'article', 'aside', 'header', 'footer', 'main', 'nav', 'address', 'hgroup', 'form', 'object', 'canvas']
 const STYLES = ['font-weight:700', 'font-weight:normal', 'font-style:italic', 'color:#ff0000', 'color:rgb(0, 0, 0)', 'background-color:yellow',
   'font-size:24pt', 'font-size:8px', 'text-align:center', 'text-align:justify', 'mso-list:l0 level2 lfo1', 'float:left', 'width:50%',
   'font-family:"Courier New"', 'vertical-align:super', 'text-decoration:underline line-through', 'white-space:pre', 'margin-left:40px', 'color:', ';;', 'x:"']
@@ -178,12 +179,18 @@ const ATTR_VALUES: fc.Arbitrary<[string, string]> = fc.oneof(
   fc.constantFrom(...STYLES).map((s): [string, string] => ['style', s]),
   fc.constantFrom('MsoNormal', 'MsoListParagraph', 'pz-image', 'pz-color-grey', 'mce-item', 'tox-checklist', 'language-js', 'x').map((c): [string, string] => ['class', c]),
   fc.constantFrom('https://a.example/', 'javascript:alert(1)', '#ftn1', '#_ftnref1', 'data:text/html,x', '//youtube.com/embed/dQw4w9WgXcQ').map((h): [string, string] => ['href', h]),
-  fc.constantFrom('/a.png', 'file:///C:/x.png', 'data:image/png;base64,iVBORw0KGgo=', 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'javascript:x').map((s): [string, string] => ['src', s]),
+  fc.constantFrom('/a.png', 'file:///C:/x.png', 'data:image/png;base64,iVBORw0KGgo=', 'https://www.youtube.com/embed/dQw4w9WgXcQ', 'javascript:x', '//maps.example.org/e', 'http://maps.example.org/e').map((s): [string, string] => ['src', s]),
   fc.constantFrom('ftn1', '_ftnref1', 'top', '1bad').map((v): [string, string] => ['id', v]),
   fc.constantFrom('en', 'de', 'EN-US', '???').map((v): [string, string] => ['lang', v]),
   fc.constantFrom('true', 'false').map((v): [string, string] => ['aria-checked', v]),
   fc.constantFrom('1', '2', '9').map((v): [string, string] => ['aria-level', v]),
   fc.constantFrom('3', 'x').map((v): [string, string] => ['start', v]),
+  fc.constantFrom('Perex', ' ', 'a"b').map((v): [string, string] => ['aria-label', v]),
+  fc.constantFrom('top', '1bad').map((v): [string, string] => ['name', v]),
+  fc.constantFrom('_blank', '_new', '_self').map((v): [string, string] => ['target', v]),
+  fc.constantFrom('nofollow', 'opener noreferrer').map((v): [string, string] => ['rel', v]),
+  fc.constantFrom('5', '-1', 'x').map((v): [string, string] => ['value', v]),
+  fc.constantFrom('no', 'lazy').map((v): [string, string] => [v === 'no' ? 'scrolling' : 'loading', v]),
 )
 const escape = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
 

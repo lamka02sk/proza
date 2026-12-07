@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { caret } from './editor-helpers'
+import { caret, open } from './editor-helpers'
 
 const fixture = readFileSync(join(import.meta.dirname, '../fixtures/legacy/tinymce-page.html'), 'utf8')
 
@@ -17,11 +17,10 @@ async function harness(page: Page): Promise<void> {
 
 interface LegacyResult { html: string; losses: { kind: string; detail: string; count: number }[]; stable: boolean; again: string }
 
-function run(page: Page, input: string): Promise<LegacyResult> {
-  return page.evaluate((i) => {
-    const policy = { frames: ['maps.example.org', { host: 'forms.example.org', sandbox: false as const }] }
-    return window.__import!.run(i, { source: 'tinymce', legacy: policy }) as unknown as LegacyResult
-  }, input)
+const LISTED = { frames: ['maps.example.org', { host: 'forms.example.org', sandbox: false as const }] }
+
+function run(page: Page, input: string, policy: object = LISTED): Promise<LegacyResult> {
+  return page.evaluate(([i, p]) => window.__import!.run(i, { source: 'tinymce', legacy: p }) as unknown as LegacyResult, [input, policy] as const)
 }
 
 test('a TinyMCE page loses nothing and reads back the same', async ({ page }) => {
@@ -57,6 +56,19 @@ const CASES: readonly (readonly [string, string, readonly string[]])[] = [
   ['a table as written', '<table border="1" cellspacing="0"><colgroup><col width="120"></colgroup><tr><td valign="top">A</td></tr></table>', ['<table border="1" cellspacing="0"><colgroup><col style="width: 120px"></colgroup><tbody><tr><td style="vertical-align: top">A</td></tr></tbody></table>']],
   ['an empty line', '<p>&nbsp;</p>', ['<p> </p>']],
   ['a form as raw HTML', '<form action="/s"><input name="q" onfocus="x()"></form>', ['<form action="/s"><input name="q"></form>']],
+  // Proza 0.1.4 (decision 0025).
+  ['a frame\'s scrolling and loading', '<iframe src="https://maps.example.org/e" width="800" height="500" scrolling="no" loading="lazy"></iframe>', ['width="800" height="500" scrolling="no" loading="lazy" sandbox="']],
+  ['a frame of a listed site at an http: or protocol-relative address', '<iframe src="//maps.example.org/e"></iframe><iframe src="http://maps.example.org/f"></iframe>', ['<iframe src="//maps.example.org/e" sandbox="', '<iframe src="http://maps.example.org/f" sandbox="']],
+  ['a list item\'s own number', '<ol start="3"><li value="5">a</li><li>b</li></ol>', ['<ol start="3"><li value="5">a</li><li>b</li></ol>']],
+  ['a link with a name', '<p><a href="#dole" name="hore">x</a></p>', ['<p><a href="#dole" id="hore">x</a></p>']],
+  ['a link with an id', '<p><a id="hore" href="https://x.sk">x</a></p>', ['<p><a href="https://x.sk" id="hore">x</a></p>']],
+  ['a box with an id read as a paragraph', '<div id="obsah">text</div>', ['<p id="obsah">text</p>']],
+  ['an article', '<article class="a"><p>x</p></article>', ['<article class="a"><p>x</p></article>']],
+  ['a section named for screen readers', '<section class="perex" aria-label="Perex"><p>x</p></section>', ['<section class="perex" aria-label="Perex"><p>x</p></section>']],
+  ['a table and a frame named for screen readers', '<table aria-label="Ceny"><tr><td>A</td></tr></table><iframe src="https://maps.example.org/e" aria-label="Mapa"></iframe>', ['<table aria-label="Ceny">', '<iframe src="https://maps.example.org/e" sandbox="', 'aria-label="Mapa"']],
+  ['a link named for screen readers', '<p><a href="https://x.sk" aria-label="Popis">x</a></p>', ['<p><a href="https://x.sk" aria-label="Popis">x</a></p>']],
+  ['a link to a named window', '<p><a href="https://x.sk" target="_new" rel="noopener">x</a></p>', ['<p><a href="https://x.sk" target="_blank" rel="noopener">x</a></p>']],
+  ['a link\'s rel', '<p><a href="https://x.sk" target="_blank" rel="nofollow">x</a> <a href="/a" rel="nofollow" target="_self">y</a></p>', ['<a href="https://x.sk" target="_blank" rel="nofollow noopener">x</a> <a href="/a" rel="nofollow">y</a>']],
 ]
 
 test.describe('each construction survives', () => {
@@ -69,6 +81,27 @@ test.describe('each construction survives', () => {
       expect(r.losses, r.html).toEqual([])
       expect(r.again).toBe(r.html)
     })
+  }
+})
+
+test('with every site listed, any frame stays a frame as written, without a sandbox when the host says so', async ({ page }) => {
+  await harness(page)
+  const any = { frames: [{ host: '*', sandbox: false }] }
+  for (const src of ['https://drive.google.com/file/x', '//www.youtube.com/embed/x', 'http://www.youtube.com/embed/x']) {
+    const r = await run(page, `<iframe src="${src}" width="640" height="480"></iframe>`, any)
+    expect(r.html).toBe(`<iframe src="${src}" width="640" height="480"></iframe>`)
+    expect(r.again).toBe(r.html)
+  }
+  // Without the entry an unlisted site is still a link.
+  expect((await run(page, '<iframe src="https://drive.google.com/file/x"></iframe>')).html).toBe('<p class="pz-embed-link"><a href="https://drive.google.com/file/x">https://drive.google.com/file/x</a></p>')
+})
+
+test('an article or any other element never breaks the output', async ({ page }) => {
+  await harness(page)
+  for (const tag of ['article', 'header', 'footer', 'main', 'nav', 'aside', 'address', 'hgroup', 'search', 'x-widget']) {
+    const r = await run(page, `<${tag} class="a" aria-label="L"><p>x</p></${tag}>`)
+    expect(r.html, tag).toContain('>x<')
+    expect(r.again, tag).toBe(r.html)
   }
 })
 
@@ -93,6 +126,14 @@ test('a no-break space alone in a table cell is kept, in a paragraph or not, and
     expect(r.html, input).toContain('<td>\u00a0</td>')
     expect(r.again, input).toBe(r.html)
   }
+})
+
+test('a quote of only a footer is its text and reads back the same', async ({ page }) => {
+  await harness(page)
+  // Found by the property below (seed -955473735, Firefox): the footer became a citation of an empty quote.
+  const r = await run(page, '<blockquote><footer>a</footer></blockquote>')
+  expect(r.html).toBe('<blockquote><p>a</p></blockquote>')
+  expect(r.again).toBe(r.html)
 })
 
 test('legacy import of any HTML is valid and reads back the same', async ({ page }) => {
@@ -144,5 +185,33 @@ test.describe('in the editor', () => {
     await expect(page.locator('#editor .pz-frame-part .hint')).toHaveText('This address cannot be embedded here. It is published as a link.')
     await expect(address).toHaveAttribute('aria-invalid', 'true')
     expect(await page.evaluate(() => window.__editor!.editor.getHTML())).toBe('<p><a href="https://elsewhere.example/page">https://elsewhere.example/page</a></p>')
+  })
+
+  test('a frame part names no sites when every site may be embedded, and turns its scrollbar off in its options', async ({ page }) => {
+    await open(page, [{ id: 'f', type: 'core/frame', attrs: { src: '//www.youtube.com/embed/x', width: '800', height: '500' } }], '?legacy=any')
+    await page.locator('#editor [data-block="f"]').click()
+    await expect(page.locator('#editor .pz-frame-part .hint')).toHaveText('A page from any site can be embedded.')
+    await expect(page.locator('#editor .pz-frame-host')).toHaveText('www.youtube.com')
+    await page.locator('.gut:not(.is-hover) .cfg').click()
+    const dlg = page.getByRole('dialog', { name: /^Options for this part/ })
+    await dlg.getByLabel('No scrollbar').check()
+    await dlg.getByRole('button', { name: 'More' }).click()
+    const label = dlg.getByLabel('Label for screen readers')
+    await expect(label).toHaveAccessibleDescription(/name of this part/)
+    await label.fill('Video')
+    await label.press('Enter')
+    expect(await page.evaluate(() => window.__editor!.editor.getHTML())).toBe('<iframe src="//www.youtube.com/embed/x" width="800" height="500" scrolling="no" aria-label="Video"></iframe>')
+  })
+
+  test('the link field keeps a link\'s other attributes and edits its label for screen readers', async ({ page }) => {
+    const link = { href: 'https://x.sk', target: '_blank', rel: 'nofollow', id: 'hore', class: 'btn', 'aria-label': 'Popis' }
+    await open(page, [{ id: 'a', type: 'core/paragraph', attrs: { content: { text: 'see x', formats: [{ type: 'link', start: 4, end: 5, attrs: link }] } } }], '?legacy')
+    await caret(page, 'a', 4, 5)
+    await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+k`)
+    const label = page.getByRole('textbox', { name: 'Label for screen readers' })
+    await expect(label).toHaveValue('Popis')
+    await label.fill('Nový popis')
+    await label.press('Enter')
+    expect(await page.evaluate(() => window.__editor!.editor.getHTML())).toBe('<p>see <a class="btn" href="https://x.sk" target="_blank" id="hore" rel="nofollow noopener" aria-label="Nový popis">x</a></p>')
   })
 })

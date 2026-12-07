@@ -84,7 +84,12 @@ export const listItemParse: readonly ParseRule[] = [
         else if (ctx.blockish(child) && !TEXT_FLOW.test(child.localName)) nested.push(child)
         else text.push(child)
       }
-      return { attrs: { ...ctx.supports(el), content: ctx.richText(text), checked: box?.hasAttribute('checked') ?? false }, children: nested }
+      // Legacy HTML keeps an item's own number in a numbered list.
+      const value = ctx.legacy && el.parentElement?.localName === 'ol' ? el.getAttribute('value')?.trim() ?? '' : ''
+      return {
+        attrs: { ...ctx.supports(el), content: ctx.richText(text), checked: box?.hasAttribute('checked') ?? false, ...(/^-?\d{1,9}$/.test(value) ? { value } : {}) },
+        children: nested,
+      }
     },
   },
 ]
@@ -121,7 +126,9 @@ export const quoteParse: readonly ParseRule[] = [
     parse: (el, ctx) => {
       // `<blockquote><p>…</p><footer>— Name</footer></blockquote>`: the attribution is the citation.
       const last = el.lastElementChild
-      const cite = last && (last.localName === 'footer' || (last.localName === 'cite' && el.children.length > 1)) ? last : null
+      // Only beside a quotation: a footer alone is the quotation's text (found by the legacy property).
+      const beside = last !== null && [...el.childNodes].some((n) => n !== last && (n.nodeType === 1 || (n.textContent ?? '').trim() !== ''))
+      const cite = last && beside && (last.localName === 'footer' || (last.localName === 'cite' && el.children.length > 1)) ? last : null
       return {
         attrs: { ...ctx.supports(el), citation: cite ? citation(ctx, cite) : EMPTY },
         children: [...el.childNodes].filter((n) => n !== cite),

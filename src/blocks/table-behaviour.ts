@@ -25,6 +25,7 @@ export const tableItem: InserterItem = {
 
 export const tableEditing: BlockEditing = {
   name: TABLE,
+  labelled: true,
   // The caption is offered while you are in the table (ATAG B.2: tables offer a caption).
   fields: [{ attr: 'caption', optional: true, inputRules: false }],
   group: true,

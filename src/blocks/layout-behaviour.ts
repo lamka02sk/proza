@@ -132,6 +132,7 @@ export function ungroup(ctx: StructureContext, id: string): Change | null {
 
 export const groupEditing: BlockEditing = {
   name: GROUP,
+  labelled: true,
   fields: [],
   keepsChild: true,
   exitOnEmptyEnter: true,
